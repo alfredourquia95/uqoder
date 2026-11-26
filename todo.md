@@ -18,7 +18,7 @@ Update this file at the end of every iteration, together with
 5. [x] Initialize the monorepo and ship the first executable vertical slice
    (workspace listing, tabs, editing, save state, native-or-memory storage).
 6. [x] Verify, record evidence and publish the advance in git
-   (commit `79493e3` on `main`, pushed to `origin` over SSH).
+   (initial commit on `main`, pushed to `origin` over SSH).
 
 ## Current slice: v0.1 — "editable workbench"
 
