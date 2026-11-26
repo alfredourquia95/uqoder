@@ -1,53 +1,47 @@
 # uqoder
 
-**uqoder** is a Rust-first, Flutter-based IDE for mobile and desktop, reverse-engineered and re-imagined from [j-code-android](https://github.com/blamspotdev/j-code-android) with an interface designed to surpass VS Code.
+**uqoder** es un IDE para móvil y escritorio con núcleo Rust y shell Flutter, reingeniería inversa y reimaginación de [j-code-android](https://github.com/blamspotdev/j-code-android) con una interfaz diseñada para superar a VS Code.
 
-## Layout
+## Estructura
 
 ```
 crates/
-  uqoder-core/   # Pure-Rust document model (Ropey) + workspace scanning
-  uqoder-ffi/    # Stable C ABI consumed by Flutter via dart:ffi
-app/             # Flutter application (workbench UI, state, backends)
-docs/            # Product, architecture, reverse-engineering and delivery docs
-todo.md          # Iteration control: ordered plan, current slice, evidence
+  uqoder-core/   # Modelo de documento puro en Rust (Ropey) + escaneo de espacio de trabajo
+  uqoder-ffi/    # ABI C estable consumido por Flutter mediante dart:ffi
+app/             # Aplicación Flutter (interfaz de trabajo, estado, backends)
+docs/            # Documentación de producto, arquitectura, ingeniería inversa y entrega
+todo.md          # Control de iteraciones: plan ordenado, corte actual, evidencia
 ```
 
-## Current vertical slice (v0.1)
+## Corte vertical actual (v0.1)
 
-Implemented and tested:
+Implementado y probado:
 
-- Workspace explorer (list, navigate, open files)
-- Tabs / documents with deduplicated opening and safe closing
-- Editing with revision + dirty tracking
-- Save to disk (explicit path or existing path)
-- Document storage: native Rust library via FFI when available, explicit
-  in-memory Dart fallback otherwise
+- Explorador de espacio de trabajo (listar, navegar, abrir archivos)
+- Pestañas / documentos con apertura deduplicada y cierre seguro
+- Edición con seguimiento de revisión y estado modificado (dirty)
+- Guardado en disco (ruta explícita o ruta existente)
+- Almacenamiento de documentos: biblioteca nativa Rust vía FFI cuando está disponible, respaldo en memoria Dart explícito de lo contrario
 
-Explicitly **not implemented yet**: terminal, LSP, output panel, command
-palette (shown as placeholders in the UI).
+Explícitamente **no implementado aún**: terminal, LSP, panel de salida, paleta de comandos (mostrados como placeholders en la UI).
 
-## Quick start
+## Inicio rápido
 
 ```sh
-# Rust core + FFI (8 tests)
+# Núcleo Rust + FFI (8 pruebas)
 cargo test --workspace
 
-# Build the native library the Flutter app loads
+# Compilar la biblioteca nativa que carga la app Flutter
 cargo build -p uqoder-ffi
 
-# Flutter app
+# App Flutter
 cd app
 flutter pub get
-flutter test          # 12 tests
-flutter analyze       # 0 errors, 0 warnings
-flutter run           # desktop (linux) or attached device
+flutter test          # 12 pruebas
+flutter analyze       # 0 errores, 0 advertencias
+flutter run           # escritorio (linux) o dispositivo conectado
 ```
 
-Set `UQODER_NATIVE_LIBRARY=/abs/path/libuqoder_ffi.so` to force the native
-backend; otherwise the app falls back to the in-memory backend and the status
-bar says so.
+Configura `UQODER_NATIVE_LIBRARY=/abs/path/libuqoder_ffi.so` para forzar el backend nativo; de lo contrario la app usa el backend en memoria y la barra de estado lo indica.
 
-See `todo.md` for the full plan and `docs/` for architecture decisions,
-the j-code reverse-engineering audit, licensing notes and verification
-evidence.
+Consulta `todo.md` para el plan completo y `docs/` para las decisiones de arquitectura, la auditoría de ingeniería inversa de j-code, las notas de licencia y la evidencia de verificación.
