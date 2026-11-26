@@ -1,0 +1,13 @@
+[workspace]
+members = ["crates/uqoder-core", "crates/uqoder-ffi"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+ropey = "1.6"
+thiserror = "2"

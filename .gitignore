@@ -1,0 +1,23 @@
+# Build artifacts
+/target/
+**/target/
+
+# Flutter / Dart
+.dart_tool/
+build/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDE / environment
+.idea/
+.vscode/
+.jcode/
+.forge/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local config
+app/android/local.properties
