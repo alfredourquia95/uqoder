@@ -54,10 +54,11 @@ Genera `app/android/app/src/main/jniLibs/arm64-v8a/libuqoder_ffi.so`, verificado
 como ELF Android AArch64. El script descubre el NDK, no escribe en su
 instalación, aísla las herramientas del host y proporciona sysroot/LLD explícitos.
 
-El build local del APK llegó a Gradle, pero `:jni:configureCMakeDebug` no puede
-iniciar el CMake x86-64 descargado por el SDK en este host ARM64. Por tanto, el
-APK completo se verifica en GitHub Actions (`ubuntu-latest`, x86-64), no se da
-por superado localmente.
+En ARM64 se configuró localmente el CMake 3.28 del sistema y el `rust-lld`
+ejecutable para sustituir los binarios x86-64 del SDK. Con ese ajuste exclusivo
+de `local.properties`/`PATH` (no versionado), `flutter build apk --debug` terminó
+correctamente. El APK contiene `lib/arm64-v8a/libuqoder_ffi.so`; la biblioteca
+también se compiló por separado con el mismo NDK 28.2 usado en CI.
 
 El workflow `.github/workflows/android.yml` ejecuta formato, Clippy, pruebas
 Rust, análisis y las 15 pruebas Flutter antes de `flutter build apk --debug`.
@@ -66,8 +67,11 @@ Historial CI:
 
 - Run `46035676689` (`d3b180c`): Rust y Flutter superados; instalación del NDK
   falló con código 127 porque `sdkmanager` no estaba en `PATH`. Se corrigió el
-  workflow para localizarlo en `cmdline-tools`; el APK queda pendiente del
-  siguiente run.
+  workflow para localizarlo en `cmdline-tools`.
+- Run `46039529559` (`c6585be`): Rust, Flutter e instalación del NDK superados;
+  el paso `Build APK debug` falló. GitHub exige permisos de administrador para
+  descargar sus logs, por lo que se añadió publicación del diagnóstico como
+  anotación para el siguiente run. El artifact remoto sigue pendiente.
 - Instalación en dispositivo físico: pendiente.
 
 ## Límites funcionales

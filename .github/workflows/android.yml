@@ -71,10 +71,28 @@ jobs:
 
       # Gradle invoca tool/build-android-ffi.sh antes de preBuild.
       - name: Build APK debug
+        id: build-apk
         working-directory: app
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
-        run: flutter build apk --debug
+        run: |
+          set -o pipefail
+          flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/uqoder-apk-build.log"
+
+      - name: Publicar diagnóstico de compilación
+        if: always() && steps.build-apk.outcome == 'failure'
+        run: |
+          LOG="$RUNNER_TEMP/uqoder-apk-build.log"
+          if [[ -f "$LOG" ]]; then
+            DETAILS="$(grep -E -B 4 -A 16 'FAILURE:|error:|Error:|Caused by:|Process.*Exception|failed' "$LOG" | tail -n 120 || true)"
+            if [[ -z "$DETAILS" ]]; then
+              DETAILS="$(tail -n 120 "$LOG")"
+            fi
+            DETAILS="${DETAILS//'%'/'%25'}"
+            DETAILS="${DETAILS//$'\r'/'%0D'}"
+            DETAILS="${DETAILS//$'\n'/'%0A'}"
+            printf '::error::%s\n' "$DETAILS"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
