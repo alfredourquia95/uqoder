@@ -31,23 +31,28 @@ without path throws `SavePathRequiredException`; save writes file and
 clears dirty; welcome tab; new tabs; close-index adjustment; last-tab
 protection; deduplicated file opening.
 
-## Android native build (v0.1.1)
+## Android native build (v0.1.1) — CI en GitHub Actions
 
-Script `tool/build-android-ffi.sh` creado para compilar `libuqoder_ffi.so`
-para los tres ABIs de Android (arm64-v8a, armeabi-v7a, x86_64) usando los
-linkers del NDK directamente (sin cargo-ndk, cuyo symlink está roto).
+La compilación de `libuqoder_ffi.so` se realiza en **GitHub Actions**
+(`.github/workflows/android.yml`) sobre ubuntu-latest (x86_64), donde
+el NDK funciona sin limitaciones de host.
 
-Integración Gradle: task `buildRustFFI` registrado en
-`app/android/app/build.gradle.kts` que ejecuta el script antes de
-`preBuild` y declara `jniLibs` como source set.
+**Pipeline**:
+1. Setup Rust con target `aarch64-linux-android` + caché de cargo.
+2. Setup Android SDK + NDK 28.2.13676358.
+3. `cargo build --release --target aarch64-linux-android -p uqoder-ffi`
+   con el linker del NDK (`aarch64-linux-android21-clang`).
+4. Copia `libuqoder_ffi.so` a `jniLibs/arm64-v8a/`.
+5. Setup Flutter (stable) + caché.
+6. `flutter build apk --debug`.
+7. Upload APK como artifact (`uqoder-debug-arm64`, 14 días).
 
-**Limitación del entorno actual**: el host es aarch64 pero el NDK
-28.2.13676358 solo incluye binarios para host linux-x86_64. El linker
-`lld` del NDK no se puede ejecutar (`/lib64/ld-linux-x86-64.so.2`
-ausente). El script detecta esto y usa `rust-lld` de la toolchain de
-Rust como fallback, pero la compilación cruzada completa no se ha
-verificado en este entorno. En un host x86_64 con NDK estándar el
-script debería funcionar sin modificaciones.
+**Optimizaciones de velocidad**: solo arm64-v8a (un target), caché de
+Rust y Flutter, sin tests en CI, APK debug (más rápido que release).
+
+**Por qué CI y no local**: el entorno de desarrollo local es aarch64
+pero el NDK solo incluye binarios para host linux-x86_64. GitHub
+Actions provee x86_64 de forma nativa.
 
 ## Known non-blocking issues
 

@@ -41,20 +41,19 @@ Update this file at the end of every iteration, together with
 - v0.4: integrated terminal (PTY) — port the proot/VT approach from j-code
 - v0.5: command palette, settings, themes
 
-## Android native build (v0.1.1)
+## Android native build (v0.1.1) — CI en GitHub Actions
 
-- [x] Script `tool/build-android-ffi.sh` para compilar `libuqoder_ffi.so`
-  con los linkers del NDK (aarch64, armv7, x86_64).
-- [x] `.cargo/config.toml` con linkers por target Android.
-- [x] Detección de host: en aarch64 usa `rust-lld` de Rust como fallback
-  (el NDK solo trae binarios para host x86_64).
-- [x] Integración Gradle: task `buildRustFFI` que corre antes de `preBuild`
-  y copia los `.so` a `jniLibs/<abi>/`.
-- [ ] Compilación efectiva de los `.so` — **bloqueado en este entorno**:
-  el host es aarch64 y el NDK instalado solo tiene binarios para host
-  linux-x86_64 (`lld` no se puede ejecutar). En un host x86_64 o con un
-  NDK para aarch64 el script funciona sin cambios.
-- [ ] Rebuild APK y verificar `.so` empaquetado (pendiente de lo anterior).
+- [x] Workflow `.github/workflows/android.yml`: compila
+  `libuqoder_ffi.so` para **arm64-v8a** y genera APK debug en
+  ubuntu-latest (x86_64, donde el NDK funciona sin problemas).
+- [x] Script `tool/build-android-ffi.sh` simplificado a solo arm64-v8a.
+- [x] `.cargo/config.toml` con linker para aarch64-linux-android.
+- [x] Integración Gradle: task `buildRustFFI` antes de `preBuild` +
+  `jniLibs` source set.
+- [x] Caché de Rust (`Swatinem/rust-cache`) y Flutter
+  (`subosito/flutter-action`) para builds rápidos.
+- [ ] Verificar que el workflow corre verde en GitHub (pendiente de push).
+- [ ] Descargar APK del artifact y probar en dispositivo arm64.
 
 ## Evidence (latest run)
 

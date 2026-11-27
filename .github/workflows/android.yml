@@ -1,0 +1,74 @@
+name: Android APK (arm64-v8a)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  NDK_VERSION: "28.2.13676358"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- Rust ---
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+          cache-on-failure: true
+
+      # --- Android SDK + NDK ---
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: sdkmanager "ndk;${{ env.NDK_VERSION }}"
+
+      # --- Compilar libuqoder_ffi.so (solo arm64-v8a) ---
+      - name: Build Rust FFI (aarch64-linux-android)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+        run: |
+          CLANG_DIR="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CLANG_DIR/aarch64-linux-android21-clang"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="$CLANG_DIR/llvm-ar"
+          export PATH="$CLANG_DIR:$PATH"
+          # ld.lld symlink (el NDK trae lld pero clang busca ld.lld)
+          [ -x "$CLANG_DIR/ld.lld" ] || ln -s lld "$CLANG_DIR/ld.lld"
+          cargo build --release --target aarch64-linux-android -p uqoder-ffi
+          mkdir -p app/android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libuqoder_ffi.so \
+             app/android/app/src/main/jniLibs/arm64-v8a/
+
+      # --- Flutter ---
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build APK (debug)
+        working-directory: app
+        run: flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: uqoder-debug-arm64
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
