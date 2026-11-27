@@ -69,9 +69,11 @@ Historial CI:
   falló con código 127 porque `sdkmanager` no estaba en `PATH`. Se corrigió el
   workflow para localizarlo en `cmdline-tools`.
 - Run `46039529559` (`c6585be`): Rust, Flutter e instalación del NDK superados;
-  el paso `Build APK debug` falló. GitHub exige permisos de administrador para
-  descargar sus logs, por lo que se añadió publicación del diagnóstico como
-  anotación para el siguiente run. El artifact remoto sigue pendiente.
+  el paso `Build APK debug` falló sin diagnóstico público suficiente.
+- Run `46043840827` (`6ad11e1`): la nueva anotación identificó que Gradle recibió
+  un `ANDROID_NDK_HOME` cuyo directorio no existía. Se fijó `--sdk_root`, se añadió
+  verificación del directorio instalado y se exportó esa ruta comprobada al build.
+  El artifact remoto sigue pendiente del siguiente run.
 - Instalación en dispositivo físico: pendiente.
 
 ## Límites funcionales

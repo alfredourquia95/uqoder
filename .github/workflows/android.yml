@@ -66,15 +66,20 @@ jobs:
             echo "sdkmanager no encontrado; revisa las Android command-line tools del runner" >&2
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "ndk;${{ env.NDK_VERSION }}"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;${{ env.NDK_VERSION }}"
+          NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [[ ! -d "$NDK_HOME" ]]; then
+            echo "El NDK instalado no está en la ruta esperada: $NDK_HOME" >&2
+            find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
 
       # Gradle invoca tool/build-android-ffi.sh antes de preBuild.
       - name: Build APK debug
         id: build-apk
         working-directory: app
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
         run: |
           set -o pipefail
           flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/uqoder-apk-build.log"

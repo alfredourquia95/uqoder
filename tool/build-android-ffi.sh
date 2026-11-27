@@ -9,7 +9,7 @@ if [[ -z "$NDK" && -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME/ndk" ]]; then
   NDK="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
 fi
 if [[ -z "$NDK" || ! -d "$NDK" ]]; then
-  echo "ERROR: define ANDROID_NDK_HOME con un NDK válido." >&2
+  echo "ERROR: define ANDROID_NDK_HOME con un NDK válido (ruta actual: '${NDK:-<vacía>}')." >&2
   exit 1
 fi
 
