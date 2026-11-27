@@ -1,39 +1,28 @@
-# Product vision — uqoder
+# Visión de producto
 
-## What uqoder is
+## Qué es uqoder
 
-A mobile-and-desktop IDE, Rust-first in its core and Flutter in its shell,
-reverse-engineered from j-code-android and rebuilt to be **better than
-VS Code** for the workflows j-code targets: coding on a phone or tablet,
-with an embedded Linux environment, a real terminal and language
-intelligence.
+Un IDE móvil cuyo centro es una computadora de desarrollo real, no una colección de paneles alrededor de un editor. La sesión de terminal es persistente y comparte el workspace con los archivos que se editan.
 
-## Principles
+## Orden del producto
 
-1. **Rust-first.** Everything that can be correct, fast and testable in
-   Rust is Rust: the document model, editing engine, workspace scanning,
-   (soon) LSP client and terminal backend. Flutter is the presentation
-   layer and orchestrator, not the engine.
-2. **One workbench, adaptive.** The same workbench adapts from phone
-   (single column, bottom sheet panels) to desktop (explorer + editor +
-   bottom panel + side panel), like j-code's adaptive layouts but with a
-   cleaner, VS Code-inspired information architecture.
-3. **Explicit over implicit.** Unimplemented features are visible as
-   placeholders in the UI, never silently absent. Storage backend
-   (native vs memory) is shown in the status bar.
-4. **Testable core.** The Rust core has unit tests; the Flutter layer has
-   controller/widget tests; FFI has integration tests.
+1. **Una sesión real.** El proceso existe, recibe entrada, produce salida y puede cerrarse sin recursos ocultos.
+2. **Un recorrido completo.** Crear/abrir, editar, guardar y ejecutar debe funcionar de principio a fin en una pantalla táctil.
+3. **Una sola verdad por responsabilidad.** Rust posee el PTY; Flutter posee el estado visual y los documentos. No se duplican motores ni se degrada silenciosamente a simulaciones.
+4. **Capacidad visible solo cuando existe.** No hay botones decorativos para LSP, Git, distribuciones Linux o depuración.
+5. **Móvil primero, adaptable después.** Las tres áreas principales conservan estado al cambiar de sección; pantallas anchas usan navegación lateral.
 
-## Target UX (vs VS Code)
+## Criterios de aceptación del primer corte
 
-- Activity-bar-free, command-driven workbench: explorer, tabs, editor,
-  status bar, bottom panel — all reachable by touch and keyboard.
-- Command palette (planned v0.5) as the primary command surface.
-- Touch-first editing: selection handles, large tap targets, undo/redo.
-- Status bar shows: backend (native/memory), cursor position, line count,
-  dirty state, workspace name.
+- Abrir `/bin/sh` en un PTY y comprobar su cwd mediante una prueba que atraviese Dart y Rust.
+- Escribir y redimensionar el terminal, interpretar ANSI y conservar UTF-8 aunque un carácter llegue dividido entre lecturas.
+- Crear carpetas y archivos, impedir traversal por nombre y no seguir symlinks fuera del workspace.
+- Abrir texto UTF-8 de hasta 4 MiB, editarlo sin dobles notificaciones y guardarlo mediante rename atómico.
+- Confirmar antes de cerrar cambios sin guardar.
+- Ejecutar un archivo guardado en la misma sesión visible.
+- Presentar errores nativos reales, sin fallback que aparente una sesión funcional.
+- Verificar un layout móvil y uno ancho sin overflow.
 
-## Non-goals for v0.1
+## Límite explícito
 
-Terminal, LSP, output panel, command palette — deliberately out of the
-first slice and marked as placeholders.
+Este corte no incluye todavía un rootfs Alpine/Debian, LSP, Git, highlighting, extensiones ni depuración. Android usa `/system/bin/sh`; una distribución embebida requiere empaquetado de `proot`, rootfs y correspondencia de rutas, y se tratará como otro recorrido completo.

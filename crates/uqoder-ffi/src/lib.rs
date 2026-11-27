@@ -1,160 +1,327 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr;
 use std::slice;
 use std::str;
 
-use uqoder_core::Document;
+use uqoder_runtime::TerminalSession;
 
-const OK: i32 = 0;
-const NULL_POINTER: i32 = 1;
-const INVALID_UTF8: i32 = 2;
-const INVALID_EDIT: i32 = 3;
-const PANIC: i32 = 4;
+/// Operation succeeded.
+pub const UQODER_STATUS_OK: i32 = 0;
+/// A required pointer was null, or a non-zero length had a null data pointer.
+pub const UQODER_STATUS_NULL_POINTER: i32 = -1;
+/// A text input was not valid UTF-8.
+pub const UQODER_STATUS_INVALID_UTF8: i32 = -2;
+/// A length, size, command, or other argument was invalid.
+pub const UQODER_STATUS_INVALID_ARGUMENT: i32 = -3;
+/// The operating system or PTY returned an I/O error.
+pub const UQODER_STATUS_IO_ERROR: i32 = -4;
+/// The session was already closed.
+pub const UQODER_STATUS_CLOSED: i32 = -5;
+/// Rust panicked; the panic was contained at the C boundary.
+pub const UQODER_STATUS_PANIC: i32 = -6;
 
-/// Opaque document handle. A handle must be used by one caller at a time.
-pub struct UqoderDocument {
-    document: Document,
+/// Opaque terminal session. Do not free it while another call is using it.
+pub struct UqoderSession {
+    session: TerminalSession,
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn uqoder_abi_version() -> u32 {
-    1
+struct OpenFailure {
+    status: i32,
+    message: String,
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn uqoder_document_new() -> *mut UqoderDocument {
-    Box::into_raw(Box::new(UqoderDocument {
-        document: Document::new(),
-    }))
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_from_utf8(
-    pointer: *const u8,
-    length: usize,
-) -> *mut UqoderDocument {
-    let bytes = match unsafe { bytes_from_raw(pointer, length) } {
-        Ok(bytes) => bytes,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let text = match str::from_utf8(bytes) {
-        Ok(text) => text,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    Box::into_raw(Box::new(UqoderDocument {
-        document: Document::from_text(text),
-    }))
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_free(document: *mut UqoderDocument) {
-    if !document.is_null() {
-        drop(unsafe { Box::from_raw(document) });
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_len_bytes(document: *const UqoderDocument) -> usize {
-    unsafe { document.as_ref() }
-        .map(|document| document.document.len_bytes())
-        .unwrap_or(0)
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_len_lines(document: *const UqoderDocument) -> usize {
-    unsafe { document.as_ref() }
-        .map(|document| document.document.len_lines())
-        .unwrap_or(0)
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_revision(document: *const UqoderDocument) -> u64 {
-    unsafe { document.as_ref() }
-        .map(|document| document.document.revision())
-        .unwrap_or(0)
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_is_dirty(document: *const UqoderDocument) -> u8 {
-    unsafe { document.as_ref() }
-        .map(|document| u8::from(document.document.is_dirty()))
-        .unwrap_or(0)
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_mark_saved(document: *mut UqoderDocument) -> i32 {
-    match unsafe { document.as_mut() } {
-        Some(document) => {
-            document.document.mark_saved();
-            OK
+impl OpenFailure {
+    fn new(status: i32, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            message: message.into(),
         }
-        None => NULL_POINTER,
+    }
+
+    fn description(&self) -> String {
+        format!("{} ({})", self.message, self.status)
     }
 }
 
-/// Replaces a UTF-8 byte range. The returned status is 0 on success.
+/// Opens a PTY session. `cwd` is required UTF-8; a null `command` with zero
+/// length selects the default shell. Text is ptr+len and is not NUL-terminated.
+///
+/// On failure, returns null and writes a UTF-8 diagnostic to `error_buffer`,
+/// truncating it if necessary. `error_length`, when non-null, receives the
+/// number of bytes written. The error buffer is optional when its length is 0.
+///
+/// # Safety
+/// All non-null pointers must be valid for their specified lengths. `command`
+/// may be null only when `command_length` is zero. The returned handle must be
+/// freed exactly once with `uqoder_session_free`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_replace(
-    document: *mut UqoderDocument,
-    start: usize,
-    end: usize,
-    text: *const u8,
+pub unsafe extern "C" fn uqoder_session_open(
+    cwd: *const u8,
+    cwd_length: usize,
+    command: *const u8,
+    command_length: usize,
+    rows: u16,
+    cols: u16,
+    error_buffer: *mut u8,
+    error_buffer_length: usize,
+    error_length: *mut usize,
+) -> *mut UqoderSession {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        if !error_length.is_null() {
+            unsafe { *error_length = 0 };
+        }
+        if error_buffer_length > isize::MAX as usize
+            || (error_buffer.is_null() && error_buffer_length != 0)
+        {
+            return ptr::null_mut();
+        }
+
+        match unsafe { open_session(cwd, cwd_length, command, command_length, rows, cols) } {
+            Ok(session) => Box::into_raw(Box::new(UqoderSession { session })),
+            Err(error) => {
+                unsafe {
+                    write_open_error(&error, error_buffer, error_buffer_length, error_length);
+                }
+                ptr::null_mut()
+            }
+        }
+    }));
+
+    result.unwrap_or_else(|_| {
+        let error = OpenFailure::new(UQODER_STATUS_PANIC, "panic while opening PTY session");
+        unsafe { write_open_error(&error, error_buffer, error_buffer_length, error_length) };
+        ptr::null_mut()
+    })
+}
+
+/// Writes bytes to the session's terminal input. Returns a status code.
+///
+/// # Safety
+/// `session` must be a live handle. `bytes` must be valid for `length` bytes;
+/// it may be null only when `length` is zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn uqoder_session_write(
+    session: *const UqoderSession,
+    bytes: *const u8,
     length: usize,
 ) -> i32 {
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        let document = unsafe { document.as_mut() }.ok_or(NULL_POINTER)?;
-        let bytes = unsafe { bytes_from_raw(text, length) }?;
-        let text = str::from_utf8(bytes).map_err(|_| INVALID_UTF8)?;
-        document
-            .document
-            .replace(start..end, text)
-            .map_err(|_| INVALID_EDIT)
-    }));
-    match result {
-        Ok(Ok(_)) => OK,
+    status_from_catch(catch_unwind(AssertUnwindSafe(|| {
+        let session = unsafe { session.as_ref() }.ok_or(UQODER_STATUS_NULL_POINTER)?;
+        let bytes = unsafe { input_bytes(bytes, length) }?;
+        session
+            .session
+            .write_all(bytes)
+            .map_err(|error| status_from_io(&error))
+    })))
+}
+
+/// Drains available output into `output` without waiting for more bytes.
+/// Returns the byte count (including zero) or a negative status code.
+///
+/// # Safety
+/// `session` must be a live handle. `output` must be valid for writes of
+/// `output_length` bytes; it may be null only when `output_length` is zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn uqoder_session_read(
+    session: *const UqoderSession,
+    output: *mut u8,
+    output_length: usize,
+) -> isize {
+    match catch_unwind(AssertUnwindSafe(|| {
+        let session = unsafe { session.as_ref() }.ok_or(UQODER_STATUS_NULL_POINTER)?;
+        let output = unsafe { output_bytes(output, output_length) }?;
+        session
+            .session
+            .read(output)
+            .map_err(|error| status_from_io(&error))
+    })) {
+        Ok(Ok(count)) => count as isize,
+        Ok(Err(status)) => status as isize,
+        Err(_) => UQODER_STATUS_PANIC as isize,
+    }
+}
+
+/// Changes the PTY size. Returns a status code.
+///
+/// # Safety
+/// `session` must be a live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn uqoder_session_resize(
+    session: *const UqoderSession,
+    rows: u16,
+    cols: u16,
+) -> i32 {
+    status_from_catch(catch_unwind(AssertUnwindSafe(|| {
+        let session = unsafe { session.as_ref() }.ok_or(UQODER_STATUS_NULL_POINTER)?;
+        session
+            .session
+            .resize(rows, cols)
+            .map_err(|error| status_from_io(&error))
+    })))
+}
+
+/// Returns 1 while the child is alive, 0 after exit/close, or a negative status.
+///
+/// # Safety
+/// `session` must be a live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn uqoder_session_is_alive(session: *const UqoderSession) -> i32 {
+    match catch_unwind(AssertUnwindSafe(|| {
+        let session = unsafe { session.as_ref() }.ok_or(UQODER_STATUS_NULL_POINTER)?;
+        session
+            .session
+            .is_alive()
+            .map(i32::from)
+            .map_err(|error| status_from_io(&error))
+    })) {
+        Ok(Ok(alive)) => alive,
         Ok(Err(status)) => status,
-        Err(_) => PANIC,
+        Err(_) => UQODER_STATUS_PANIC,
     }
 }
 
-/// Returns an owned UTF-8 buffer. Call `uqoder_document_string_free` exactly once.
+/// Kills/reaps the child if necessary and closes the PTY. Idempotent.
+/// The handle remains valid until `uqoder_session_free`. Returns a status code.
+///
+/// # Safety
+/// `session` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_text(
-    document: *const UqoderDocument,
-    output_length: *mut usize,
-) -> *mut u8 {
-    if output_length.is_null() {
-        return std::ptr::null_mut();
-    }
-    unsafe { *output_length = 0 };
-    let Some(document) = (unsafe { document.as_ref() }) else {
-        return std::ptr::null_mut();
-    };
-    let bytes = document.document.text().into_bytes().into_boxed_slice();
-    let length = bytes.len();
-    if length == 0 {
-        return std::ptr::null_mut();
-    }
-    let pointer = Box::into_raw(bytes) as *mut u8;
-    unsafe { *output_length = length };
-    pointer
+pub unsafe extern "C" fn uqoder_session_close(session: *const UqoderSession) -> i32 {
+    status_from_catch(catch_unwind(AssertUnwindSafe(|| {
+        let session = unsafe { session.as_ref() }.ok_or(UQODER_STATUS_NULL_POINTER)?;
+        session
+            .session
+            .close()
+            .map_err(|error| status_from_io(&error))
+    })))
 }
 
+/// Closes and frees a session. Null is accepted. Do not call this twice for the
+/// same non-null handle, or concurrently with another operation on that handle.
+///
+/// # Safety
+/// `session` must be null or a live handle returned by `uqoder_session_open`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uqoder_document_string_free(pointer: *mut u8, length: usize) {
-    if !pointer.is_null() {
-        let slice = unsafe { slice::from_raw_parts_mut(pointer, length) };
-        drop(unsafe { Box::from_raw(slice) });
-    }
-}
-
-unsafe fn bytes_from_raw<'a>(pointer: *const u8, length: usize) -> Result<&'a [u8], i32> {
-    if pointer.is_null() {
-        if length == 0 {
-            return Ok(&[]);
+pub unsafe extern "C" fn uqoder_session_free(session: *mut UqoderSession) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if !session.is_null() {
+            drop(unsafe { Box::from_raw(session) });
         }
-        return Err(NULL_POINTER);
+    }));
+}
+
+unsafe fn open_session(
+    cwd: *const u8,
+    cwd_length: usize,
+    command: *const u8,
+    command_length: usize,
+    rows: u16,
+    cols: u16,
+) -> Result<TerminalSession, OpenFailure> {
+    if cwd.is_null() {
+        return Err(OpenFailure::new(
+            UQODER_STATUS_NULL_POINTER,
+            "cwd must not be null",
+        ));
+    }
+    let cwd = unsafe { input_bytes(cwd, cwd_length) }
+        .map_err(|status| OpenFailure::new(status, "invalid cwd buffer"))?;
+    if cwd.is_empty() {
+        return Err(OpenFailure::new(
+            UQODER_STATUS_INVALID_ARGUMENT,
+            "cwd must not be empty",
+        ));
+    }
+    let cwd = str::from_utf8(cwd)
+        .map_err(|_| OpenFailure::new(UQODER_STATUS_INVALID_UTF8, "cwd is not UTF-8"))?;
+
+    let command =
+        if command.is_null() && command_length == 0 {
+            None
+        } else {
+            let command = unsafe { input_bytes(command, command_length) }
+                .map_err(|status| OpenFailure::new(status, "invalid command buffer"))?;
+            Some(str::from_utf8(command).map_err(|_| {
+                OpenFailure::new(UQODER_STATUS_INVALID_UTF8, "command is not UTF-8")
+            })?)
+        };
+
+    TerminalSession::spawn(cwd, command, rows, cols).map_err(|error| {
+        OpenFailure::new(
+            status_from_io(&error),
+            format!("could not open PTY session: {error}"),
+        )
+    })
+}
+
+unsafe fn input_bytes<'a>(pointer: *const u8, length: usize) -> Result<&'a [u8], i32> {
+    if length > isize::MAX as usize {
+        return Err(UQODER_STATUS_INVALID_ARGUMENT);
+    }
+    if pointer.is_null() {
+        return if length == 0 {
+            Ok(&[])
+        } else {
+            Err(UQODER_STATUS_NULL_POINTER)
+        };
     }
     Ok(unsafe { slice::from_raw_parts(pointer, length) })
+}
+
+unsafe fn output_bytes<'a>(pointer: *mut u8, length: usize) -> Result<&'a mut [u8], i32> {
+    if length > isize::MAX as usize {
+        return Err(UQODER_STATUS_INVALID_ARGUMENT);
+    }
+    if pointer.is_null() {
+        return if length == 0 {
+            Ok(&mut [])
+        } else {
+            Err(UQODER_STATUS_NULL_POINTER)
+        };
+    }
+    Ok(unsafe { slice::from_raw_parts_mut(pointer, length) })
+}
+
+unsafe fn write_open_error(
+    error: &OpenFailure,
+    buffer: *mut u8,
+    capacity: usize,
+    written_length: *mut usize,
+) {
+    if !written_length.is_null() {
+        unsafe { *written_length = 0 };
+    }
+    if buffer.is_null() || capacity == 0 {
+        return;
+    }
+
+    let message = error.description();
+    let mut length = message.len().min(capacity);
+    while !message.is_char_boundary(length) {
+        length -= 1;
+    }
+    unsafe {
+        ptr::copy_nonoverlapping(message.as_ptr(), buffer, length);
+    }
+    if !written_length.is_null() {
+        unsafe { *written_length = length };
+    }
+}
+
+fn status_from_catch(result: Result<Result<(), i32>, Box<dyn std::any::Any + Send>>) -> i32 {
+    match result {
+        Ok(Ok(())) => UQODER_STATUS_OK,
+        Ok(Err(status)) => status,
+        Err(_) => UQODER_STATUS_PANIC,
+    }
+}
+
+fn status_from_io(error: &std::io::Error) -> i32 {
+    match error.kind() {
+        std::io::ErrorKind::InvalidInput => UQODER_STATUS_INVALID_ARGUMENT,
+        std::io::ErrorKind::BrokenPipe => UQODER_STATUS_CLOSED,
+        _ => UQODER_STATUS_IO_ERROR,
+    }
 }
 
 #[cfg(test)]
@@ -162,45 +329,51 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ffi_round_trip_preserves_unicode() {
-        let input = "fn main() { println!(\"🦀\"); }";
-        let document = unsafe { uqoder_document_from_utf8(input.as_ptr(), input.len()) };
-        assert!(!document.is_null());
-        let replacement = "🦀 Rust";
-        let status = unsafe {
-            uqoder_document_replace(document, 0, 2, replacement.as_ptr(), replacement.len())
-        };
-        assert_eq!(status, OK);
-        let mut length = 0;
-        let output = unsafe { uqoder_document_text(document, &mut length) };
-        let bytes = unsafe { slice::from_raw_parts(output, length) };
+    fn null_session_is_rejected_by_every_operation() {
         assert_eq!(
-            str::from_utf8(bytes).unwrap(),
-            "🦀 Rust main() { println!(\"🦀\"); }"
+            unsafe { uqoder_session_write(ptr::null(), ptr::null(), 0) },
+            UQODER_STATUS_NULL_POINTER
         );
-        unsafe {
-            uqoder_document_string_free(output, length);
-            uqoder_document_free(document);
-        }
+        assert_eq!(
+            unsafe { uqoder_session_read(ptr::null(), ptr::null_mut(), 0) },
+            UQODER_STATUS_NULL_POINTER as isize
+        );
+        assert_eq!(
+            unsafe { uqoder_session_resize(ptr::null(), 24, 80) },
+            UQODER_STATUS_NULL_POINTER
+        );
+        assert_eq!(
+            unsafe { uqoder_session_is_alive(ptr::null()) },
+            UQODER_STATUS_NULL_POINTER
+        );
+        assert_eq!(
+            unsafe { uqoder_session_close(ptr::null()) },
+            UQODER_STATUS_NULL_POINTER
+        );
+        unsafe { uqoder_session_free(ptr::null_mut()) };
     }
 
     #[test]
-    fn ffi_rejects_invalid_utf8_and_bad_ranges() {
-        let document = uqoder_document_new();
-        let invalid = [0xff_u8];
-        assert_eq!(
-            unsafe { uqoder_document_replace(document, 0, 0, invalid.as_ptr(), 1) },
-            INVALID_UTF8
-        );
-        let text = "🦀";
-        assert_eq!(
-            unsafe { uqoder_document_replace(document, 0, 0, text.as_ptr(), text.len()) },
-            OK
-        );
-        assert_eq!(
-            unsafe { uqoder_document_replace(document, 1, 1, text.as_ptr(), text.len()) },
-            INVALID_EDIT
-        );
-        unsafe { uqoder_document_free(document) };
+    fn open_reports_invalid_utf8_without_c_strings() {
+        let cwd = b"/";
+        let invalid_command = [0xff];
+        let mut error = [0_u8; 128];
+        let mut error_length = usize::MAX;
+        let session = unsafe {
+            uqoder_session_open(
+                cwd.as_ptr(),
+                cwd.len(),
+                invalid_command.as_ptr(),
+                invalid_command.len(),
+                24,
+                80,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_length,
+            )
+        };
+        assert!(session.is_null());
+        assert!(error_length > 0);
+        assert!(str::from_utf8(&error[..error_length]).is_ok());
     }
 }

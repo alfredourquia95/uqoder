@@ -1,5 +1,5 @@
 name: uqoder
-description: "A Rust-first, Flutter-powered development environment."
+description: "A mobile Linux workbench powered by Flutter and a real Rust PTY."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,8 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  ffi: ^2.1.4
+  ffi: ^2.2.0
   path: ^1.9.1
+  xterm: ^4.0.0
+  path_provider: ^2.1.6
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:

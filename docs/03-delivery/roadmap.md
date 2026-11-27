@@ -1,43 +1,28 @@
-# Roadmap — uqoder
+# Roadmap orientado a recorridos
 
-## v0.1 — Editable workbench (current, verified)
+## v0.1 — Sesión y proyecto (reescritura actual)
 
-Workspace explorer, tabs/documents, editing with revision+dirty, save,
-native-or-memory document storage. Terminal/LSP/output/palette are
-explicit placeholders.
+PTY real, terminal móvil, workspace, edición/guardado y ejecución en la misma sesión. Integración Rust↔Dart, empaquetado Android/Linux y pruebas del recorrido.
 
-## v0.2 — Native integration & highlighting
+## v0.2 — Linux embebido de verdad
 
-- FFI integration test in CI: build `libuqoder_ffi`, run a Dart test with
-  `UQODER_NATIVE_LIBRARY` set, assert `isNative == true`.
-- Incremental range edits through the existing `replace(start, end, …)`
-  ABI instead of full-text replace per keystroke.
-- Syntax highlighting layer (TextSpan-based, pluggable highlighter).
+- Instalador de Alpine arm64 con descarga verificable, checksum y recuperación de instalaciones incompletas.
+- Binarios `proot` empaquetados y launcher configurado por el producto, no por variables de desarrollo.
+- VFS explícita entre workspace Android y rootfs; home persistente y permisos probados.
+- Instalar paquetes, reiniciar la app y ejecutar un proyecto dentro de Alpine como prueba de aceptación.
 
-## v0.3 — Language intelligence
+## v0.3 — Inteligencia de lenguaje útil
 
-- `uqoder-lsp` crate: LSP over stdio, rust-analyzer as the first server.
-- Diagnostics into the bottom panel; go-to-definition and completion in
-  the editor via byte offsets from the document model.
+- Cliente LSP con lifecycle, cancelación y negociación de posiciones; UTF-16 por defecto, UTF-8 solo si ambos extremos lo negocian.
+- Diagnósticos, completion y go-to-definition conectados al documento y al workspace embebido.
+- rust-analyzer como primer servidor, dentro del runtime donde están sus fuentes y toolchain.
 
-## v0.4 — Terminal
+## v0.4 — Proyecto diario
 
-- `uqoder-term` crate: PTY + VT100 parser in Rust; on Android, proot-based
-  embedded Linux (j-code's approach); on desktop, native PTY.
-- Terminal view in the bottom panel.
+- Restauración de workspace/documentos y gestión segura de cambios externos.
+- Highlighting incremental, búsqueda y operaciones de archivos adicionales.
+- Git con estados y errores visibles; sin comandos ocultos.
 
-## v0.5 — Command-driven UX
+## Después
 
-- Command palette (Ctrl/Cmd+Shift+P), settings store, theme picker,
-  keyboard shortcuts, touch editing polish (selection handles).
-
-## v0.6 — Desktop polish & packaging
-
-- Linux/Windows/macOS builds via Flutter; Android APK/AAB with the Rust
-  core compiled for arm64-v8a.
-- Auto-update channel, crash reporting.
-
-## Beyond
-
-- Extensions/plugins (WASM or Rust dynamic libs), remote development
-  (SSH), git integration UI.
+Extensiones aisladas, SSH, debug adapters y más plataformas se evaluarán después de que los recorridos anteriores sean fiables en un dispositivo real.

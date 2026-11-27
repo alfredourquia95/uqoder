@@ -19,5 +19,6 @@ build/
 .DS_Store
 Thumbs.db
 
-# Local config
+# Local config and generated native libraries
 app/android/local.properties
+app/android/app/src/main/jniLibs/

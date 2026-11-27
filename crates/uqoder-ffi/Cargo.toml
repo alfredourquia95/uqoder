@@ -4,10 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Small, explicit C ABI between Flutter and uqoder-core"
+description = "Small, explicit C ABI between Flutter and uqoder-runtime"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-uqoder-core = { path = "../uqoder-core" }
+uqoder-runtime = { path = "../uqoder-runtime" }

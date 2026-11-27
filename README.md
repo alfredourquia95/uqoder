@@ -1,47 +1,77 @@
 # uqoder
 
-**uqoder** es un IDE para móvil y escritorio con núcleo Rust y shell Flutter, reingeniería inversa y reimaginación de [j-code-android](https://github.com/blamspotdev/j-code-android) con una interfaz diseñada para superar a VS Code.
+**uqoder** es un entorno de desarrollo móvil construido alrededor de una sesión de terminal real. Flutter presenta el trabajo; Rust posee el proceso, el PTY y su ciclo de vida.
+
+El proyecto ha sido replanteado desde cero. Ya no es un editor con botones para funciones futuras: el primer recorrido completo es **abrir un proyecto → crear o editar un archivo → guardarlo → ejecutarlo en el terminal**.
+
+## Corte actual
+
+- PTY real mediante `portable-pty`, con entrada, salida no bloqueante, redimensionado y cierre del proceso.
+- Emulación de terminal con `xterm.dart`; no hay salida simulada ni backend en memoria.
+- Navegación móvil persistente entre **Terminal**, **Archivos** y **Editor**; `NavigationRail` en pantallas anchas.
+- Explorador con navegación acotada al workspace, creación de archivos/carpetas y lectura UTF-8.
+- Documentos deduplicados, aviso antes de descartar cambios y guardado atómico.
+- Acción **Ejecutar** para shell, Python, JavaScript, Dart, Ruby y Perl: guarda y envía el comando a la sesión activa.
+- Integración Dart↔Rust probada con `/bin/sh` real.
+
+### Alcance exacto del runtime
+
+En Linux se abre `$SHELL` o `/bin/sh`. En Android se abre `/system/bin/sh`. `UQODER_SHELL` permite definir otro ejecutable y sus argumentos, incluido un lanzador `proot` correctamente instalado.
+
+**Todavía no se incluye una distribución Linux embebida ni un rootfs descargable.** Android ofrece el shell real del dispositivo en este corte; no se presenta como si fuese Alpine, Debian o Ubuntu. La distribución embebida es la siguiente etapa del producto.
 
 ## Estructura
 
-```
+```text
 crates/
-  uqoder-core/   # Modelo de documento puro en Rust (Ropey) + escaneo de espacio de trabajo
-  uqoder-ffi/    # ABI C estable consumido por Flutter mediante dart:ffi
-app/             # Aplicación Flutter (interfaz de trabajo, estado, backends)
-docs/            # Documentación de producto, arquitectura, ingeniería inversa y entrega
-todo.md          # Control de iteraciones: plan ordenado, corte actual, evidencia
+  uqoder-runtime/   # Comando, PTY, hilos de E/S y ciclo de vida
+  uqoder-ffi/       # ABI C explícita y panic-safe para Flutter
+app/
+  lib/src/terminal/   # Bindings, sesión y emulación de terminal
+  lib/src/workspace/  # Disco, documentos y navegación
+  lib/src/ui/         # Experiencia móvil/adaptativa
+  test/               # Unidad, widgets e integración nativa
+tool/build-android-ffi.sh
 ```
 
-## Corte vertical actual (v0.1)
+## Desarrollo
 
-Implementado y probado:
-
-- Explorador de espacio de trabajo (listar, navegar, abrir archivos)
-- Pestañas / documentos con apertura deduplicada y cierre seguro
-- Edición con seguimiento de revisión y estado modificado (dirty)
-- Guardado en disco (ruta explícita o ruta existente)
-- Almacenamiento de documentos: biblioteca nativa Rust vía FFI cuando está disponible, respaldo en memoria Dart explícito de lo contrario
-
-Explícitamente **no implementado aún**: terminal, LSP, panel de salida, paleta de comandos (mostrados como placeholders en la UI).
-
-## Inicio rápido
+Requisitos: Rust con `rustfmt` y `clippy`, Flutter 3.50 / Dart 3.14 y, para Android, NDK 28.2.
 
 ```sh
-# Núcleo Rust + FFI (8 pruebas)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-
-# Compilar la biblioteca nativa que carga la app Flutter
 cargo build -p uqoder-ffi
 
-# App Flutter
 cd app
 flutter pub get
-flutter test          # 12 pruebas
-flutter analyze       # 0 errores, 0 advertencias
-flutter run           # escritorio (linux) o dispositivo conectado
+flutter analyze
+flutter test
+flutter run -d linux
 ```
 
-Configura `UQODER_NATIVE_LIBRARY=/abs/path/libuqoder_ffi.so` para forzar el backend nativo; de lo contrario la app usa el backend en memoria y la barra de estado lo indica.
+La app de desarrollo localiza `target/debug/libuqoder_ffi.so` desde `app/`. Para usar otra biblioteca:
 
-Consulta `todo.md` para el plan completo y `docs/` para las decisiones de arquitectura, la auditoría de ingeniería inversa de j-code, las notas de licencia y la evidencia de verificación.
+```sh
+export UQODER_NATIVE_LIBRARY=/ruta/absoluta/libuqoder_ffi.so
+export UQODER_WORKSPACE=/ruta/al/proyecto   # opcional
+```
+
+### Android arm64
+
+```sh
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+cd app
+flutter build apk --debug
+```
+
+Gradle ejecuta `tool/build-android-ffi.sh`, genera `jniLibs/arm64-v8a` y empaqueta la biblioteca. El script no modifica el NDK ni contiene rutas personales. El bundle Linux igualmente compila e instala la biblioteca en `lib/`.
+
+## Documentación
+
+- `docs/00-product/vision.md`: producto y criterios del corte.
+- `docs/01-architecture/overview.md`: flujo y contrato nativo.
+- `docs/03-delivery/roadmap.md`: siguientes etapas.
+- `docs/03-delivery/verification.md`: evidencia de verificación.
+- `todo.md`: estado operativo actual.

@@ -1,30 +1,12 @@
-# Licensing & provenance — uqoder
+# Licencias y procedencia
 
-## uqoder
+La reescritura no copia código de j-code-android ni conserva el modelo de documentos anterior. El código del proyecto se distribuye bajo MIT; consulta `LICENSE`.
 
-uqoder is a new codebase written for this project (Rust + Flutter). It is
-not a fork: no source files were copied from j-code-android.
+Dependencias principales:
 
-## j-code-android reference
+- `portable-pty` (MIT): PTY y proceso.
+- `shell-words` (MIT/Apache-2.0, según manifiesto upstream): división de argumentos.
+- `xterm.dart` (MIT): emulación y vista de terminal.
+- Flutter, `ffi`, `path`, `path_provider` y `material_ui`: sus licencias upstream incluidas por sus distribuciones.
 
-- Repository: `https://github.com/blamspotdev/j-code-android`
-- Baseline: HEAD `906e05dcc800a8ecb70531600809c642e3050e3c`, tag `v1.7.6`.
-- The clone at `/tmp/uqoder-jcode-reference` is used **read-only** for
-  study. Its license (see the `LICENSE` file in that repository) governs
-  any of its code; because uqoder re-implements ideas rather than copying
-  code, no j-code license obligations are triggered by this repository.
-  If any j-code code is ever incorporated, its license terms must be
-  honored and attribution added here.
-
-## Dependencies
-
-- Rust: `ropey` (MIT/Apache-2.0, per its crate metadata) — see
-  `Cargo.lock`.
-- Dart/Flutter: `ffi` (BSD-3-Clause), `path` (BSD-3-Clause), Flutter SDK
-  (BSD-3-Clause) — see `app/pubspec.lock`.
-
-## Provenance policy
-
-- Reverse-engineering notes live in `docs/02-reverse-engineering/` and
-  describe behavior and architecture, not copied code.
-- Every external idea adopted is listed there with its rationale.
+El archivo `Cargo.lock` y `app/pubspec.lock` fijan versiones transitivas. Antes de una distribución pública debe generarse el inventario de avisos de licencia de esas versiones exactas y verificar los artefactos de cualquier futuro rootfs/proot por separado.

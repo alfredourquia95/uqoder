@@ -1,62 +1,52 @@
-# Architecture overview — uqoder
+# Arquitectura
 
-```
-┌──────────────────────── Flutter (app/) ─────────────────────────┐
-│  WorkbenchPage (UI)                                               │
-│  WorkbenchController (state: tabs, explorer, save)                │
-│  DocumentBackend interface                                        │
-│   ├─ NativeDocumentBackend ──dart:ffi──▶ libuqoder_ffi            │
-│   └─ MemoryDocumentBackend (explicit fallback)                    │
-└───────────────────────────────┬───────────────────────────────────┘
-                                │ stable C ABI (catch_unwind, owned buffers)
-┌───────────────────────────────▼───────────────────────────────────┐
-│  crates/uqoder-ffi   C ABI: lifecycle, text, replace, revision,   │
-│                      dirty, mark_saved, string_free                │
-│  crates/uqoder-core  Document (Ropey, UTF-8 byte offsets,         │
-│                      revision/dirty, Unicode-boundary checks)     │
-│                      Workspace scanner                             │
-└────────────────────────────────────────────────────────────────────┘
+```text
+TerminalView / Editor / Explorador (Flutter)
+                 │
+       TerminalController
+       ├─ xterm.dart: parser VT, entrada y viewport
+       └─ NativeTerminalSession: dart:ffi + polling de 16 ms
+                 │ C ABI, ptr + len, catch_unwind
+       uqoder-ffi: handles opacos y validación
+                 │
+       uqoder-runtime
+       ├─ portable-pty: master/slave, proceso y tamaño
+       ├─ hilo lector → cola de bytes → read no bloqueante
+       └─ cola de entrada → hilo escritor
 ```
 
-## Why this split
+El workspace tiene una ruta separada: `WorkspaceController` y `WorkspaceRepository` usan `dart:io`. El texto no se copia a Rust porque el motor de edición no es la responsabilidad de este corte; `TextEditingController` es su única fuente de verdad.
 
-- The document model is the heart of an IDE. Doing it in Rust with Ropey
-  gives rope-based editing, UTF-8 byte offsets (matching LSP positions)
-  and cheap revision tracking — all unit-testable without a UI.
-- Flutter stays a thin, reactive shell: `ListenableBuilder` +
-  `ChangeNotifier`, no provider framework in v0.1.
-- The C ABI is the only boundary; it is small, versioned by symbol set,
-  panic-safe (`catch_unwind`) and ownership-explicit
-  (`uqoder_document_string_free`).
+## Arranque y salida
 
-## FFI contract (crates/uqoder-ffi)
+1. Flutter solicita `uqoder_session_open(cwd, command, rows, cols)`.
+2. Rust parsea el comando con `shell-words` y ejecuta directamente programa + argumentos. No existe un `sh -c` intermedio para el launcher.
+3. El hilo lector envía bytes a una cola. Dart drena la cola sin bloquear y los alimenta a un decoder UTF-8 incremental y a `xterm.dart`.
+4. `Terminal.onOutput` envía teclado al hilo escritor; `onResize` cambia el PTY.
+5. Al terminar el proceso, Dart drena la salida final y cierra el stream. Al destruir la sesión, Rust mata/espera al hijo si aún vive y libera el handle.
 
-| Symbol | Purpose |
+## ABI
+
+| Símbolo | Contrato |
 | --- | --- |
-| `uqoder_document_from_utf8` | create from UTF-8 bytes |
-| `uqoder_document_free` | destroy |
-| `uqoder_document_len_bytes` / `len_lines` | metrics |
-| `uqoder_document_revision` / `is_dirty` | state |
-| `uqoder_document_replace` | replace byte range `[start, end)` |
-| `uqoder_document_text` | copy out full text (caller frees) |
-| `uqoder_document_string_free` | free a returned buffer |
-| `uqoder_document_mark_saved` | clear dirty flag |
+| `uqoder_session_open` | cwd UTF-8 obligatorio; comando opcional; devuelve handle o null + diagnóstico |
+| `uqoder_session_write` | Encola bytes de entrada |
+| `uqoder_session_read` | Devuelve bytes disponibles, 0 o status negativo |
+| `uqoder_session_resize` | Recibe rows, cols como `u16` |
+| `uqoder_session_is_alive` | 1 vivo, 0 terminado, negativo error |
+| `uqoder_session_close` | Cierra de forma idempotente sin liberar el handle |
+| `uqoder_session_free` | Cierra y libera; acepta null |
 
-Status codes: `OK=0, NULL_POINTER=1, INVALID_UTF8=2, INVALID_EDIT=3,
-PANIC=4`.
+Estados: `0` OK; `-1` puntero nulo; `-2` UTF-8 inválido; `-3` argumento inválido; `-4` E/S; `-5` cerrado; `-6` panic contenido.
 
-## Data flow on edit
+Todos los símbolos validan punteros y contienen panics. Los textos no son C strings. Flutter nunca libera handles todavía en uso.
 
-`TextField` → `TextEditingController` → `EditorDocument.onTextChanged` →
-`DocumentBackend.replaceAll` → (FFI) `uqoder_document_replace` →
-revision++ / dirty=true → `notifyListeners` → UI rebuilds (tab dot,
-status bar).
+## Configuración del proceso
 
-## Planned layers (not in v0.1)
+- `UQODER_SHELL`: comando y argumentos; tiene prioridad.
+- Android: `/system/bin/sh`.
+- Otros Unix: `$SHELL`, luego `/bin/sh`.
+- `UQODER_WORKSPACE`: cwd inicial y raíz del explorador.
+- `UQODER_NATIVE_LIBRARY`: ruta explícita de la biblioteca para desarrollo/diagnóstico.
 
-- `uqoder-lsp`: LSP client over stdio (rust-analyzer), exposed to Flutter
-  through the same C-ABI pattern.
-- `uqoder-term`: PTY/VT terminal backend (j-code's proot approach is the
-  reference; see `docs/02-reverse-engineering/jcode-audit.md`).
-- `uqoder-vfs`: virtual file system so proot/embedded-Linux paths map
-  cleanly onto host storage.
+Una futura distribución `proot` será un launcher del mismo runtime, no una segunda arquitectura de terminal. La capa de rutas virtuales deberá definirse junto con esa distribución.

@@ -60,6 +60,33 @@ add_subdirectory("runner")
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
 
+# Build the mandatory Rust PTY backend and bundle it beside Flutter's libraries.
+set(UQODER_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+find_program(CARGO_EXECUTABLE cargo)
+if(NOT CARGO_EXECUTABLE)
+  message(FATAL_ERROR "cargo is required to build libuqoder_ffi.so")
+endif()
+if(CMAKE_BUILD_TYPE MATCHES "Debug")
+  set(UQODER_CARGO_PROFILE "debug")
+  set(UQODER_CARGO_ARGS build -p uqoder-ffi)
+else()
+  set(UQODER_CARGO_PROFILE "release")
+  set(UQODER_CARGO_ARGS build --release -p uqoder-ffi)
+endif()
+set(UQODER_NATIVE_LIBRARY
+  "${UQODER_ROOT}/target/${UQODER_CARGO_PROFILE}/libuqoder_ffi.so")
+file(GLOB_RECURSE UQODER_RUST_SOURCES CONFIGURE_DEPENDS
+  "${UQODER_ROOT}/crates/*.rs" "${UQODER_ROOT}/crates/*.toml")
+add_custom_command(
+  OUTPUT "${UQODER_NATIVE_LIBRARY}"
+  COMMAND ${CARGO_EXECUTABLE} ${UQODER_CARGO_ARGS}
+  WORKING_DIRECTORY "${UQODER_ROOT}"
+  DEPENDS ${UQODER_RUST_SOURCES} "${UQODER_ROOT}/Cargo.toml"
+  COMMENT "Building the uqoder Rust PTY backend"
+)
+add_custom_target(uqoder_native ALL DEPENDS "${UQODER_NATIVE_LIBRARY}")
+add_dependencies(${BINARY_NAME} uqoder_native)
+
 # Only the install-generated bundle's copy of the executable will launch
 # correctly, since the resources must in the right relative locations. To avoid
 # people trying to run the unbundled copy, put it in a subdirectory instead of
@@ -98,6 +125,9 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
+install(FILES "${UQODER_NATIVE_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})

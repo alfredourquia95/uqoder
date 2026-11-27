@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/uqoder-core", "crates/uqoder-ffi"]
+members = ["crates/uqoder-runtime", "crates/uqoder-ffi"]
 resolver = "2"
 
 [workspace.package]
@@ -9,5 +9,5 @@ license = "MIT"
 rust-version = "1.85"
 
 [workspace.dependencies]
-ropey = "1.6"
-thiserror = "2"
+portable-pty = "0.9"
+shell-words = "1.1"
