@@ -47,3 +47,27 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// --- Rust FFI: compilar libuqoder_ffi.so antes de cada build ---
+val buildRustFFI by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Compila libuqoder_ffi.so para los ABIs de Android"
+    workingDir = rootDir.parentFile.parentFile  // raíz del monorepo
+    commandLine("bash", "tool/build-android-ffi.sh")
+    // Solo re-ejecutar si cambian los fuentes Rust o el script
+    inputs.dir(rootDir.parentFile.parentFile.resolve("crates"))
+    inputs.file(rootDir.parentFile.parentFile.resolve("tool/build-android-ffi.sh"))
+    outputs.dir(rootDir.parentFile.parentFile.resolve("app/android/app/src/main/jniLibs"))
+}
+
+tasks.named("preBuild") {
+    dependsOn(buildRustFFI)
+}
+
+android {
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir("src/main/jniLibs")
+        }
+    }
+}

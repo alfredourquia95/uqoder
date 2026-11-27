@@ -41,6 +41,21 @@ Update this file at the end of every iteration, together with
 - v0.4: integrated terminal (PTY) — port the proot/VT approach from j-code
 - v0.5: command palette, settings, themes
 
+## Android native build (v0.1.1)
+
+- [x] Script `tool/build-android-ffi.sh` para compilar `libuqoder_ffi.so`
+  con los linkers del NDK (aarch64, armv7, x86_64).
+- [x] `.cargo/config.toml` con linkers por target Android.
+- [x] Detección de host: en aarch64 usa `rust-lld` de Rust como fallback
+  (el NDK solo trae binarios para host x86_64).
+- [x] Integración Gradle: task `buildRustFFI` que corre antes de `preBuild`
+  y copia los `.so` a `jniLibs/<abi>/`.
+- [ ] Compilación efectiva de los `.so` — **bloqueado en este entorno**:
+  el host es aarch64 y el NDK instalado solo tiene binarios para host
+  linux-x86_64 (`lld` no se puede ejecutar). En un host x86_64 o con un
+  NDK para aarch64 el script funciona sin cambios.
+- [ ] Rebuild APK y verificar `.so` empaquetado (pendiente de lo anterior).
+
 ## Evidence (latest run)
 
 - `cargo fmt --all --check` → exit 0
