@@ -28,12 +28,11 @@ jobs:
             .
           cache-on-failure: true
 
-      # --- Android SDK + NDK ---
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
+      # --- Android NDK (ubuntu-latest ya trae SDK preinstalado) ---
       - name: Install NDK
-        run: sdkmanager "ndk;${{ env.NDK_VERSION }}"
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "ndk;${{ env.NDK_VERSION }}"
 
       # --- Compilar libuqoder_ffi.so (solo arm64-v8a) ---
       - name: Build Rust FFI (aarch64-linux-android)
