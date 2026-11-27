@@ -61,8 +61,14 @@ por superado localmente.
 
 El workflow `.github/workflows/android.yml` ejecuta formato, Clippy, pruebas
 Rust, análisis y las 15 pruebas Flutter antes de `flutter build apk --debug`.
-El resultado del run y del artefacto debe registrarse después del push; hasta
-entonces está **pendiente**, al igual que la instalación en un dispositivo físico.
+
+Historial CI:
+
+- Run `46035676689` (`d3b180c`): Rust y Flutter superados; instalación del NDK
+  falló con código 127 porque `sdkmanager` no estaba en `PATH`. Se corrigió el
+  workflow para localizarlo en `cmdline-tools`; el APK queda pendiente del
+  siguiente run.
+- Instalación en dispositivo físico: pendiente.
 
 ## Límites funcionales
 
