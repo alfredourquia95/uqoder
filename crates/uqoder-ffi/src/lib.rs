@@ -5,22 +5,22 @@ use std::str;
 
 use uqoder_runtime::TerminalSession;
 
-/// Operation succeeded.
+/// Operación correcta.
 pub const UQODER_STATUS_OK: i32 = 0;
-/// A required pointer was null, or a non-zero length had a null data pointer.
+/// Un puntero obligatorio era nulo, o una longitud no cero tenía un puntero de datos nulo.
 pub const UQODER_STATUS_NULL_POINTER: i32 = -1;
-/// A text input was not valid UTF-8.
+/// Un texto de entrada no era UTF-8 válido.
 pub const UQODER_STATUS_INVALID_UTF8: i32 = -2;
-/// A length, size, command, or other argument was invalid.
+/// Una longitud, tamaño, comando u otro argumento no era válido.
 pub const UQODER_STATUS_INVALID_ARGUMENT: i32 = -3;
-/// The operating system or PTY returned an I/O error.
+/// El sistema operativo o el PTY devolvieron un error de E/S.
 pub const UQODER_STATUS_IO_ERROR: i32 = -4;
-/// The session was already closed.
+/// La sesión ya estaba cerrada.
 pub const UQODER_STATUS_CLOSED: i32 = -5;
-/// Rust panicked; the panic was contained at the C boundary.
+/// Rust entró en pánico; el pánico quedó contenido en la frontera C.
 pub const UQODER_STATUS_PANIC: i32 = -6;
 
-/// Opaque terminal session. Do not free it while another call is using it.
+/// Sesión de terminal opaca. No la liberes mientras otra llamada la esté usando.
 pub struct UqoderSession {
     session: TerminalSession,
 }
@@ -43,17 +43,19 @@ impl OpenFailure {
     }
 }
 
-/// Opens a PTY session. `cwd` is required UTF-8; a null `command` with zero
-/// length selects the default shell. Text is ptr+len and is not NUL-terminated.
+/// Abre una sesión PTY. `cwd` es obligatorio y en UTF-8; un `command` nulo con
+/// longitud cero selecciona el shell predeterminado. El texto es ptr+len y no
+/// termina en NUL.
 ///
-/// On failure, returns null and writes a UTF-8 diagnostic to `error_buffer`,
-/// truncating it if necessary. `error_length`, when non-null, receives the
-/// number of bytes written. The error buffer is optional when its length is 0.
+/// Si falla, devuelve null y escribe un diagnóstico en UTF-8 en `error_buffer`,
+/// truncándolo si hace falta. `error_length`, cuando no es nulo, recibe el
+/// número de bytes escritos. El búfer de error es opcional cuando su longitud
+/// es 0.
 ///
 /// # Safety
-/// All non-null pointers must be valid for their specified lengths. `command`
-/// may be null only when `command_length` is zero. The returned handle must be
-/// freed exactly once with `uqoder_session_free`.
+/// Todo puntero no nulo debe ser válido para la longitud indicada. `command`
+/// puede ser nulo solo cuando `command_length` es cero. El handle devuelto debe
+/// liberarse exactamente una vez con `uqoder_session_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_open(
     cwd: *const u8,
@@ -88,17 +90,17 @@ pub unsafe extern "C" fn uqoder_session_open(
     }));
 
     result.unwrap_or_else(|_| {
-        let error = OpenFailure::new(UQODER_STATUS_PANIC, "panic while opening PTY session");
+        let error = OpenFailure::new(UQODER_STATUS_PANIC, "pánico al abrir la sesión PTY");
         unsafe { write_open_error(&error, error_buffer, error_buffer_length, error_length) };
         ptr::null_mut()
     })
 }
 
-/// Writes bytes to the session's terminal input. Returns a status code.
+/// Escribe bytes en la entrada del terminal de la sesión. Devuelve un código de estado.
 ///
 /// # Safety
-/// `session` must be a live handle. `bytes` must be valid for `length` bytes;
-/// it may be null only when `length` is zero.
+/// `session` debe ser un handle vivo. `bytes` debe ser válido para `length`
+/// bytes; puede ser nulo solo cuando `length` es cero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_write(
     session: *const UqoderSession,
@@ -115,12 +117,12 @@ pub unsafe extern "C" fn uqoder_session_write(
     })))
 }
 
-/// Drains available output into `output` without waiting for more bytes.
-/// Returns the byte count (including zero) or a negative status code.
+/// Drena la salida disponible hacia `output` sin esperar a más bytes.
+/// Devuelve el número de bytes (incluido cero) o un código de estado negativo.
 ///
 /// # Safety
-/// `session` must be a live handle. `output` must be valid for writes of
-/// `output_length` bytes; it may be null only when `output_length` is zero.
+/// `session` debe ser un handle vivo. `output` debe ser válido para escrituras
+/// de `output_length` bytes; puede ser nulo solo cuando `output_length` es cero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_read(
     session: *const UqoderSession,
@@ -141,10 +143,10 @@ pub unsafe extern "C" fn uqoder_session_read(
     }
 }
 
-/// Changes the PTY size. Returns a status code.
+/// Cambia el tamaño del PTY. Devuelve un código de estado.
 ///
 /// # Safety
-/// `session` must be a live handle.
+/// `session` debe ser un handle vivo.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_resize(
     session: *const UqoderSession,
@@ -160,10 +162,10 @@ pub unsafe extern "C" fn uqoder_session_resize(
     })))
 }
 
-/// Returns 1 while the child is alive, 0 after exit/close, or a negative status.
+/// Devuelve 1 mientras el hijo siga vivo, 0 tras salir o cerrar, o un estado negativo.
 ///
 /// # Safety
-/// `session` must be a live handle.
+/// `session` debe ser un handle vivo.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_is_alive(session: *const UqoderSession) -> i32 {
     match catch_unwind(AssertUnwindSafe(|| {
@@ -180,11 +182,11 @@ pub unsafe extern "C" fn uqoder_session_is_alive(session: *const UqoderSession) 
     }
 }
 
-/// Kills/reaps the child if necessary and closes the PTY. Idempotent.
-/// The handle remains valid until `uqoder_session_free`. Returns a status code.
+/// Mata/recoge al hijo si hace falta y cierra el PTY. Idempotente.
+/// El handle sigue siendo válido hasta `uqoder_session_free`. Devuelve un código de estado.
 ///
 /// # Safety
-/// `session` must be a live handle.
+/// `session` debe ser un handle vivo.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_close(session: *const UqoderSession) -> i32 {
     status_from_catch(catch_unwind(AssertUnwindSafe(|| {
@@ -196,11 +198,11 @@ pub unsafe extern "C" fn uqoder_session_close(session: *const UqoderSession) -> 
     })))
 }
 
-/// Closes and frees a session. Null is accepted. Do not call this twice for the
-/// same non-null handle, or concurrently with another operation on that handle.
+/// Cierra y libera una sesión. Se acepta null. No la llames dos veces para el
+/// mismo handle no nulo, ni a la vez que otra operación sobre ese handle.
 ///
 /// # Safety
-/// `session` must be null or a live handle returned by `uqoder_session_open`.
+/// `session` debe ser null o un handle vivo devuelto por `uqoder_session_open`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn uqoder_session_free(session: *mut UqoderSession) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
@@ -221,35 +223,35 @@ unsafe fn open_session(
     if cwd.is_null() {
         return Err(OpenFailure::new(
             UQODER_STATUS_NULL_POINTER,
-            "cwd must not be null",
+            "cwd no debe ser nulo",
         ));
     }
     let cwd = unsafe { input_bytes(cwd, cwd_length) }
-        .map_err(|status| OpenFailure::new(status, "invalid cwd buffer"))?;
+        .map_err(|status| OpenFailure::new(status, "búfer de cwd no válido"))?;
     if cwd.is_empty() {
         return Err(OpenFailure::new(
             UQODER_STATUS_INVALID_ARGUMENT,
-            "cwd must not be empty",
+            "cwd no debe estar vacío",
         ));
     }
     let cwd = str::from_utf8(cwd)
-        .map_err(|_| OpenFailure::new(UQODER_STATUS_INVALID_UTF8, "cwd is not UTF-8"))?;
+        .map_err(|_| OpenFailure::new(UQODER_STATUS_INVALID_UTF8, "cwd no es UTF-8"))?;
 
     let command =
         if command.is_null() && command_length == 0 {
             None
         } else {
             let command = unsafe { input_bytes(command, command_length) }
-                .map_err(|status| OpenFailure::new(status, "invalid command buffer"))?;
+                .map_err(|status| OpenFailure::new(status, "búfer de comando no válido"))?;
             Some(str::from_utf8(command).map_err(|_| {
-                OpenFailure::new(UQODER_STATUS_INVALID_UTF8, "command is not UTF-8")
+                OpenFailure::new(UQODER_STATUS_INVALID_UTF8, "el comando no es UTF-8")
             })?)
         };
 
     TerminalSession::spawn(cwd, command, rows, cols).map_err(|error| {
         OpenFailure::new(
             status_from_io(&error),
-            format!("could not open PTY session: {error}"),
+            format!("no se pudo abrir la sesión PTY: {error}"),
         )
     })
 }

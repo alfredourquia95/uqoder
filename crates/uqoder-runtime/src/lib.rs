@@ -1,4 +1,4 @@
 mod command;
 mod session;
 
-pub use session::TerminalSession;
+pub use session::{OUTPUT_QUEUE_LIMIT, TerminalSession};

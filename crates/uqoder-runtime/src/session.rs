@@ -1,14 +1,23 @@
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
 use portable_pty::{Child, MasterPty, PtySize, native_pty_system};
 
 use crate::command::parse_command;
+
+/// Límite de eventos de salida (de hasta 8 KiB cada uno) que la cola del hilo
+/// lector puede tener pendientes antes de bloquearse.
+///
+/// Al ser un canal acotado, cuando la cola está llena el hilo lector se
+/// bloquea en `send` en lugar de seguir acumulando memoria: el proceso hijo
+/// recibe entonces backpressure a través del búfer del PTY. 256 eventos
+/// equivalen a unos 2 MiB como máximo.
+pub const OUTPUT_QUEUE_LIMIT: usize = 256;
 
 enum ReadEvent {
     Data(Vec<u8>),
@@ -19,6 +28,9 @@ enum ReadEvent {
 struct ReadState {
     events: Receiver<ReadEvent>,
     pending: VecDeque<u8>,
+    /// Eventos que el hilo lector ya dejó en la cola (o está a punto de
+    /// dejar, bloqueado). Sirve para diagnosticar y probar el backpressure.
+    queued: Arc<AtomicUsize>,
     eof: bool,
     error: Option<io::Error>,
 }
@@ -43,7 +55,7 @@ impl InputError {
 }
 
 struct InputState {
-    sender: Option<Sender<Vec<u8>>>,
+    sender: Option<mpsc::Sender<Vec<u8>>>,
     error: Arc<Mutex<Option<InputError>>>,
 }
 
@@ -57,11 +69,11 @@ struct Workers {
     writer: Option<JoinHandle<()>>,
 }
 
-/// A real process attached to a pseudo-terminal.
+/// Un proceso real conectado a un pseudo-terminal.
 ///
-/// Reader and writer threads perform blocking OS I/O. Public input and output
-/// operations only exchange bytes with their queues; `close` waits for the child
-/// only after killing it.
+/// Los hilos lector y escritor hacen I/O bloqueante del sistema operativo.
+/// Las operaciones públicas de entrada y salida solo intercambian bytes con
+/// sus colas; `close` espera al hijo solo después de matarlo.
 pub struct TerminalSession {
     closed: AtomicBool,
     child: Mutex<ChildState>,
@@ -72,11 +84,12 @@ pub struct TerminalSession {
 }
 
 impl TerminalSession {
-    /// Starts `command` directly, without a shell launcher, in `cwd`.
+    /// Lanza `command` directamente, sin un lanzador de shell, en `cwd`.
     ///
-    /// If `command` is `None`, `UQODER_SHELL`, the platform shell, or `SHELL`
-    /// supplies the default. Command strings use shell-like quoting only for
-    /// argument splitting; they are never evaluated by a shell.
+    /// Si `command` es `None`, `UQODER_SHELL`, el shell de la plataforma o
+    /// `SHELL` proporcionan el predeterminado. Las cadenas de comando usan
+    /// entrecomillado tipo shell solo para separar argumentos; nunca las
+    /// evalúa un shell.
     pub fn spawn(
         cwd: impl AsRef<Path>,
         command: Option<&str>,
@@ -118,10 +131,15 @@ impl TerminalSession {
             }
         };
 
-        let (output_sender, output_receiver) = mpsc::channel();
+        // Cola ACOTADA: cuando el consumidor (Dart) no lee, el hilo lector se
+        // bloquea en `send` al llegar a OUTPUT_QUEUE_LIMIT eventos y el hijo
+        // recibe backpressure en lugar de que la memoria crezca sin control.
+        let (output_sender, output_receiver) = mpsc::sync_channel(OUTPUT_QUEUE_LIMIT);
+        let queued = Arc::new(AtomicUsize::new(0));
+        let reader_queued = Arc::clone(&queued);
         let reader_thread = match thread::Builder::new()
             .name("uqoder-pty-reader".to_owned())
-            .spawn(move || read_output(&mut reader, output_sender))
+            .spawn(move || read_output(&mut reader, output_sender, reader_queued))
         {
             Ok(thread) => thread,
             Err(error) => {
@@ -149,14 +167,16 @@ impl TerminalSession {
             reads: Mutex::new(ReadState {
                 events: output_receiver,
                 pending: VecDeque::new(),
+                queued,
                 eof: false,
                 error: None,
             }),
         })
     }
 
-    /// Queues all bytes for the terminal input without waiting for PTY I/O.
-    /// An asynchronous OS write failure is returned by subsequent writes.
+    /// Encola todos los bytes de entrada del terminal sin esperar a la E/S
+    /// del PTY. Un fallo de escritura asíncrono del sistema operativo se
+    /// devuelve en las escrituras siguientes.
     pub fn write_all(&self, bytes: &[u8]) -> io::Result<()> {
         if self.closed.load(Ordering::Acquire) {
             return Err(closed_error());
@@ -173,10 +193,10 @@ impl TerminalSession {
             .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "PTY writer is unavailable"))
     }
 
-    /// Drains currently queued output without waiting for more.
+    /// Drena la salida en cola ahora mismo, sin esperar a más.
     ///
-    /// A return value of zero means that no bytes are immediately available;
-    /// use `is_alive` to distinguish an idle terminal from an exited process.
+    /// Devolver cero significa que no hay bytes disponibles de inmediato; usa
+    /// `is_alive` para distinguir un terminal inactivo de un proceso terminado.
     pub fn read(&self, output: &mut [u8]) -> io::Result<usize> {
         if output.is_empty() {
             return Ok(0);
@@ -203,13 +223,29 @@ impl TerminalSession {
             }
 
             match state.events.try_recv() {
-                Ok(ReadEvent::Data(bytes)) => state.pending.extend(bytes),
-                Ok(ReadEvent::Eof) | Err(TryRecvError::Disconnected) => state.eof = true,
-                Ok(ReadEvent::Error(error)) => state.error = Some(error),
+                Ok(event) => {
+                    // Cada evento que sale de la cola libera un hueco.
+                    state.queued.fetch_sub(1, Ordering::AcqRel);
+                    match event {
+                        ReadEvent::Data(bytes) => state.pending.extend(bytes),
+                        ReadEvent::Eof => state.eof = true,
+                        ReadEvent::Error(error) => state.error = Some(error),
+                    }
+                }
+                Err(TryRecvError::Disconnected) => state.eof = true,
                 Err(TryRecvError::Empty) => break,
             }
         }
         Ok(written)
+    }
+
+    /// Número de eventos de salida que el hilo lector tiene ahora mismo en la
+    /// cola (diagnóstico y pruebas de backpressure). Nunca supera
+    /// [`OUTPUT_QUEUE_LIMIT`].
+    pub fn queued_output_events(&self) -> usize {
+        lock(&self.reads, "read state")
+            .map(|state| state.queued.load(Ordering::Acquire))
+            .unwrap_or(0)
     }
 
     pub fn resize(&self, rows: u16, cols: u16) -> io::Result<()> {
@@ -232,7 +268,7 @@ impl TerminalSession {
             .map_err(pty_error)
     }
 
-    /// Returns whether the child process has not exited yet.
+    /// Indica si el proceso hijo todavía no ha terminado.
     pub fn is_alive(&self) -> io::Result<bool> {
         if self.closed.load(Ordering::Acquire) {
             return Ok(false);
@@ -250,7 +286,8 @@ impl TerminalSession {
         }
     }
 
-    /// Kills and reaps the process if needed, then closes the PTY. Idempotent.
+    /// Mata y recolecta el proceso si hace falta, y luego cierra el PTY.
+    /// Idempotente.
     pub fn close(&self) -> io::Result<()> {
         if self.closed.swap(true, Ordering::AcqRel) {
             return Ok(());
@@ -322,25 +359,37 @@ impl Drop for TerminalSession {
     }
 }
 
-fn read_output(reader: &mut dyn Read, sender: Sender<ReadEvent>) {
+/// Hilo lector: lee del PTY y publica eventos en la cola acotada.
+///
+/// `sender.send` bloquea cuando la cola está llena, aplicando backpressure al
+/// proceso hijo (su búfer del PTY se llena y el hijo se bloquea al escribir).
+fn read_output(reader: &mut dyn Read, sender: SyncSender<ReadEvent>, queued: Arc<AtomicUsize>) {
     let mut buffer = [0_u8; 8192];
     loop {
         match reader.read(&mut buffer) {
             Ok(0) => {
-                let _ = sender.send(ReadEvent::Eof);
+                if sender.send(ReadEvent::Eof).is_ok() {
+                    queued.fetch_add(1, Ordering::AcqRel);
+                }
                 break;
             }
             Ok(count) => {
+                // `send` bloquea cuando la cola está llena (backpressure); el
+                // evento solo se cuenta cuando ya está dentro de la cola.
                 if sender
                     .send(ReadEvent::Data(buffer[..count].to_vec()))
-                    .is_err()
+                    .is_ok()
                 {
+                    queued.fetch_add(1, Ordering::AcqRel);
+                } else {
                     break;
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => {
-                let _ = sender.send(ReadEvent::Error(error));
+                if sender.send(ReadEvent::Error(error)).is_ok() {
+                    queued.fetch_add(1, Ordering::AcqRel);
+                }
                 break;
             }
         }
