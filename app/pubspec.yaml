@@ -14,11 +14,22 @@ dependencies:
   xterm: ^4.0.0
   path_provider: ^2.1.6
   material_ui: ^1.11.1
+  code_forge: ^11.8.0
+  re_highlight: ^0.0.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Solo para mockear PathProviderPlatform en test/ffi_terminal_adapter_test.dart
+  path_provider_platform_interface: ^2.1.2
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: fonts/JetBrainsMono.ttf
