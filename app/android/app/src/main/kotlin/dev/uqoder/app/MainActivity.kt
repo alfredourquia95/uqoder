@@ -1,4 +1,4 @@
-package dev.uqoder.uqoder
+package dev.uqoder.app
 
 import io.flutter.embedding.android.FlutterActivity
 

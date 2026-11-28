@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.uqoder.uqoder"
+    namespace = "dev.uqoder.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.uqoder.uqoder"
+        applicationId = "dev.uqoder.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
