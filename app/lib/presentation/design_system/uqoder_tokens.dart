@@ -24,6 +24,14 @@ abstract final class UqoderColors {
   static const selection = Color(0x553DDC97);
   static const cursor = accent;
 
+  /// Separador de paneles: verde acento atenuado (v0.1.1).
+  static final panelDivider = accent.withValues(alpha: 0.55);
+
+  /// Semáforo estilo macOS de la barra del terminal (v0.1.1).
+  static const macClose = Color(0xFFFF5F57);
+  static const macMinimize = Color(0xFFFEBC2E);
+  static const macMaximize = Color(0xFF28C840);
+
   // Paleta ANSI del terminal, alineada con la paleta de la interfaz.
   static const ansiBlack = Color(0xFF141414);
   static const ansiRed = error;
@@ -114,6 +122,18 @@ abstract final class UqoderSizes {
   static const sidebarMax = 420.0;
   static const bottomMin = 120.0;
   static const bottomMax = 520.0;
+
+  /// Alto de la barra estilo macOS sobre el terminal (v0.1.1).
+  static const terminalChrome = 32.0;
+
+  /// Diámetro de cada botón del semáforo macOS (v0.1.1).
+  static const trafficLight = 12.0;
+
+  /// Alto compacto de la fila de teclas extra (v0.1.1; antes 44 px fijos).
+  static const extraKeysCompact = 30.0;
+
+  /// Grosor del scrollbar del editor (v0.1.1).
+  static const scrollbarThickness = 6.0;
 
   /// Breakpoints responsive del workbench, en píxeles lógicos de ancho.
   ///
