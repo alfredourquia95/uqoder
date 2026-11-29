@@ -3,6 +3,33 @@
 Cada entrega registra: versión, fecha, qué incluye, tag/commit, run de CI y
 notas de prueba en dispositivo.
 
+## v0.1.1 — 2026-11-29 — Paquete de correcciones UI/UX
+
+- **Tag**: `v0.1.1` sobre `main` (commit `e887f68`).
+- **Incluye** (una pieza por commit, cada una con su prueba):
+  - Tokens nuevos en `uqoder_tokens.dart`: `panelDivider` (verde acento
+    atenuado), semáforo macOS (`macClose`/`macMinimize`/`macMaximize`),
+    `terminalChrome` (32 px), `trafficLight` (12 px), `extraKeysCompact`
+    (30 px) y `scrollbarThickness` (6 px).
+  - `selectSection` con **toggles reales** en layout ancho: «Archivos»
+    muestra/oculta la barra lateral y «Terminal» muestra/oculta el panel
+    inferior (`workbench_controller.dart`).
+  - Foco corregido del terminal: `TerminalPane` usa su propio `FocusNode` y
+    lo pide al pulsar, así las teclas de hardware van al PTY y no al editor.
+  - Fila de teclas extra compacta (30 px) y **solo en layout estrecho**.
+  - Scrollbar del editor sin track gris sobre el texto: thumb fino de 6 px
+    semitransparente y sin indicador de línea.
+  - Separadores de paneles en verde acento (`PanelDivider`) entre activity
+    bar, lateral, contenido y barra de estado; splitters en verde acento.
+  - Barra estilo **macOS** sobre el terminal: semáforo
+    cerrar/minimizar/maximizar, título con la pestaña activa
+    (`mac_terminal_chrome.dart`).
+- **Verificación**: `cargo fmt --check` OK; `cargo clippy -D warnings` OK;
+  `cargo test --workspace` OK salvo flake ambiental preexistente en
+  `bounded_queue_completes_yes_pipe_head_pipeline` (falla igual en v0.1.0;
+  `yes | head` no termina en este entorno). `flutter analyze` sin issues;
+  `flutter test` 80/80 (golden 1200 dp regenerado).
+
 ## v0.1.0 — 2026-11-29 — Base estable del IDE Android
 
 - **Tag**: `v0.1.0` sobre `main`.

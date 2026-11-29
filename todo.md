@@ -6,18 +6,20 @@ aceptación.
 
 ## Base actual
 
-- **v0.1.0 entregada** (tag `v0.1.0`, CI verde, APK probado en tablet).
+- **v0.1.1 entregada** (tag `v0.1.1`): paquete de correcciones UI/UX —
+  toggles reales en la activity bar, foco del terminal, fila de teclas extra
+  compacta solo en layout estrecho, scrollbar sin franja gris, separadores
+  de paneles en verde acento y barra macOS sobre el terminal. Ver
+  `vitacora.md`.
 - Plataforma única: **Android / APK** (`dev.uqoder.app`). Nada de Linux,
   Windows ni web.
 - Visión: IDE para Android pensado para **teclado y ratón**, experiencia tipo
   laptop (`docs/vision.md`).
 
-## v0.2 — Correcciones de la tablet + ratón/teclado (en curso)
+## v0.2 — Ratón/teclado avanzado (en curso)
 
-- [ ] Aplicar las correcciones que el owner prepara tras probar el APK en la
-      tablet (registrar aquí cada una con su síntoma al llegar).
-      *Criterio*: cada corrección = un commit con su test; `flutter test` y CI
-      en verde.
+- [x] ~~Aplicar las correcciones que el owner prepara tras probar el APK en la
+  tablet~~ → entregadas como **v0.1.1** (ver `vitacora.md`).
 - [ ] Menú contextual con clic derecho en editor, árbol de archivos y pestañas
       (renombrar, cerrar, guardar, ejecutar).
       *Criterio*: `onSecondaryTapUp` en los widgets puros; test de widget que
