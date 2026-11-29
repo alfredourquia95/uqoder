@@ -188,12 +188,16 @@ abstract final class UqoderTheme {
     color: UqoderColors.selection,
   );
 
-  /// Barra de scroll discreta del editor.
+  /// Barra de scroll discreta del editor: sin track (la franja gris cubría el
+  /// texto), thumb fino semitransparente y sin indicador de línea (v0.1.1).
   static final ScrollbarDecoration scrollbar = ScrollbarDecoration(
-    thumbColor: UqoderColors.muted.withValues(alpha: 0.55),
-    thickness: 8,
-    lineNumberStyle: UqoderType.codeSmall.copyWith(
-      color: UqoderColors.bg2,
-    ),
+    showLineNumberIndicator: false,
+    thumbColor: UqoderColors.muted.withValues(alpha: 0.45),
+    thickness: UqoderSizes.scrollbarThickness,
+    thumbVisibility: true,
+    trackVisibility: false,
+    trackColor: UqoderColors.transparent,
+    trackBorderColor: UqoderColors.transparent,
+    interactive: true,
   );
 }
