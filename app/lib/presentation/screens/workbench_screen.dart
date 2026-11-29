@@ -10,6 +10,7 @@ import '../components/editor_pane.dart';
 import '../components/editor_tabs.dart';
 import '../components/extra_keys_row.dart';
 import '../components/file_tree.dart';
+import '../components/mac_terminal_chrome.dart';
 import '../components/status_bar.dart';
 import '../components/terminal_pane.dart';
 import '../components/workbench_shell.dart';
@@ -320,14 +321,36 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       },
       bottomHeight: controller.bottomPanelHeight,
       bottomChildren: [
-        TerminalPane(
-          terminal: controller.terminal.terminal,
-          onInput: controller.terminal.writeUserInput,
-          status: controller.terminal.status,
-          error: controller.terminal.error,
-          softKeyboard: _softKeyboard,
-          onToggleSoftKeyboard: () =>
-              setState(() => _softKeyboard = !_softKeyboard),
+        Column(
+          children: [
+            MacTerminalChrome(
+              title: 'Terminal',
+              activeTab: switch (controller.bottomPanelTab) {
+                BottomPanelTab.terminal => 'TERMINAL',
+                BottomPanelTab.problems => 'PROBLEMAS',
+                BottomPanelTab.output => 'SALIDA',
+              },
+              onClose: controller.toggleBottomPanel,
+              onMinimize: controller.toggleBottomPanel,
+              onMaximize: () => controller.setBottomPanelHeight(
+                controller.bottomPanelVisible &&
+                        controller.bottomPanelHeight >= UqoderSizes.bottomMax
+                    ? UqoderSizes.bottomMin + 40
+                    : UqoderSizes.bottomMax,
+              ),
+            ),
+            Expanded(
+              child: TerminalPane(
+                terminal: controller.terminal.terminal,
+                onInput: controller.terminal.writeUserInput,
+                status: controller.terminal.status,
+                error: controller.terminal.error,
+                softKeyboard: _softKeyboard,
+                onToggleSoftKeyboard: () =>
+                    setState(() => _softKeyboard = !_softKeyboard),
+              ),
+            ),
+          ],
         ),
         _problemsChild(),
         _outputChild(),
