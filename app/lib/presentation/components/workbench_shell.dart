@@ -5,6 +5,7 @@ import '../design_system/uqoder_tokens.dart';
 import 'activity_bar.dart';
 import 'bottom_panel.dart';
 import 'breadcrumbs.dart';
+import 'panel_divider.dart';
 import 'side_bar.dart';
 
 /// Ensambla todas las piezas del workbench y decide el layout según el ancho.
@@ -93,10 +94,7 @@ class WorkbenchShell extends StatelessWidget {
         tabsChild,
         Expanded(child: editorChild),
         if (bottomVisible)
-          SizedBox(
-            height: bottomHeight,
-            child: _bottomPanel(),
-          ),
+          SizedBox(height: bottomHeight, child: _bottomPanel()),
         statusChild,
       ],
     );
@@ -185,15 +183,19 @@ class WorkbenchShell extends StatelessWidget {
         ActivityBar(
           items: activityItems,
           activeId: _activeActivityId,
-          onSelect: (id) =>
-              onSectionSelected(_sectionForActivity(id), activityBarLayout: true),
+          onSelect: (id) => onSectionSelected(
+            _sectionForActivity(id),
+            activityBarLayout: true,
+          ),
         ),
+        const PanelDivider(),
         SideBar(
           width: sidebarWidth,
           collapsed: sidebarCollapsed,
           onResize: onSidebarResize,
           child: sidebarChild,
         ),
+        const PanelDivider(),
         Expanded(child: _mainColumn(withSidebarSpace: true)),
       ],
     );
@@ -213,6 +215,7 @@ class WorkbenchShell extends StatelessWidget {
                 activityBarLayout: true,
               ),
             ),
+            const PanelDivider(),
             Expanded(child: _mainColumn(withSidebarSpace: false)),
           ],
         ),
@@ -251,14 +254,11 @@ class WorkbenchShell extends StatelessWidget {
             WorkbenchSection.editor => 1,
             WorkbenchSection.terminal => 2,
           },
-          onDestinationSelected: (index) => onSectionSelected(
-            switch (index) {
-              0 => WorkbenchSection.files,
-              1 => WorkbenchSection.editor,
-              _ => WorkbenchSection.terminal,
-            },
-            activityBarLayout: false,
-          ),
+          onDestinationSelected: (index) => onSectionSelected(switch (index) {
+            0 => WorkbenchSection.files,
+            1 => WorkbenchSection.editor,
+            _ => WorkbenchSection.terminal,
+          }, activityBarLayout: false),
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.folder_outlined),
@@ -288,7 +288,10 @@ class WorkbenchShell extends StatelessWidget {
         return sidebarChild;
       case WorkbenchSection.editor:
         return Column(
-          children: [tabsChild, Expanded(child: editorChild)],
+          children: [
+            tabsChild,
+            Expanded(child: editorChild),
+          ],
         );
       case WorkbenchSection.terminal:
         return Column(

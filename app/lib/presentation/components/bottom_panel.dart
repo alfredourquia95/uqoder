@@ -53,7 +53,8 @@ class BottomPanel extends StatelessWidget {
                   active: index == activeIndex,
                   onTap: () => onTabSelected(index),
                 ),
-                if (index < tabs.length - 1) const SizedBox(width: UqoderSpace.x1),
+                if (index < tabs.length - 1)
+                  const SizedBox(width: UqoderSpace.x1),
               ],
               const Spacer(),
               IconButton(
@@ -67,12 +68,9 @@ class BottomPanel extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: UqoderColors.panelDivider),
         Expanded(
-          child: IndexedStack(
-            index: activeIndex,
-            children: children,
-          ),
+          child: IndexedStack(index: activeIndex, children: children),
         ),
       ],
     );
@@ -154,9 +152,9 @@ final class _SplitterState extends State<_Splitter> {
         },
         child: Container(
           height: UqoderSizes.splitter,
-          color: UqoderColors.border,
+          color: UqoderColors.panelDivider,
           alignment: Alignment.center,
-          child: Container(height: 1, color: UqoderColors.muted),
+          child: Container(height: 1, color: UqoderColors.accent),
         ),
       ),
     );

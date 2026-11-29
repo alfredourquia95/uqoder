@@ -47,7 +47,9 @@ class _CommandPaletteState extends State<CommandPalette>
         _highlighted = 0;
       });
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusNode.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _focusNode.requestFocus(),
+    );
   }
 
   @override
@@ -99,13 +101,15 @@ class _CommandPaletteState extends State<CommandPalette>
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
       if (matches.isNotEmpty) {
         setState(
-          () => _highlighted = (_highlighted - 1 + matches.length) % matches.length,
+          () => _highlighted =
+              (_highlighted - 1 + matches.length) % matches.length,
         );
       }
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter) {
-      if (matches.isNotEmpty) _execute(matches[_highlighted.clamp(0, matches.length - 1)]);
+      if (matches.isNotEmpty)
+        _execute(matches[_highlighted.clamp(0, matches.length - 1)]);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -127,10 +131,7 @@ class _CommandPaletteState extends State<CommandPalette>
             opacity: _animation,
             child: ScaleTransition(
               scale: Tween<double>(begin: 0.96, end: 1).animate(
-                CurvedAnimation(
-                  parent: _animation,
-                  curve: UqoderMotion.curve,
-                ),
+                CurvedAnimation(parent: _animation, curve: UqoderMotion.curve),
               ),
               child: GestureDetector(
                 onTap: () {},
@@ -221,9 +222,10 @@ class _CommandPaletteState extends State<CommandPalette>
                                           if (command.shortcut != null)
                                             Text(
                                               command.shortcut!,
-                                              style: UqoderType.uiSmall.copyWith(
-                                                color: UqoderColors.muted,
-                                              ),
+                                              style: UqoderType.uiSmall
+                                                  .copyWith(
+                                                    color: UqoderColors.muted,
+                                                  ),
                                             ),
                                         ],
                                       ),

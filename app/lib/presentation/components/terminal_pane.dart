@@ -92,11 +92,9 @@ class _TerminalPaneState extends State<TerminalPane> {
     final value = _hiddenController.text;
     final previous = _lastHiddenValue;
     if (value == previous) return;
-    if (value.length > previous.length &&
-        value.startsWith(previous)) {
+    if (value.length > previous.length && value.startsWith(previous)) {
       widget.onInput(value.substring(previous.length));
-    } else if (value.length < previous.length &&
-        previous.startsWith(value)) {
+    } else if (value.length < previous.length && previous.startsWith(value)) {
       widget.onInput('\x7f' * (previous.length - value.length));
     } else {
       // Composición intermedia del IME: se confirma lo nuevo y se borra lo

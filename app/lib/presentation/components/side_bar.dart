@@ -77,9 +77,9 @@ final class _ResizeHandleState extends State<_ResizeHandle> {
         },
         child: Container(
           width: UqoderSizes.splitter,
-          color: UqoderColors.border,
+          color: UqoderColors.panelDivider,
           alignment: Alignment.center,
-          child: Container(width: 1, color: UqoderColors.muted),
+          child: Container(width: 1, color: UqoderColors.accent),
         ),
       ),
     );

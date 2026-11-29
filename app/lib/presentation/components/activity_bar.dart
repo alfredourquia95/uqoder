@@ -4,7 +4,11 @@ import '../design_system/uqoder_tokens.dart';
 
 /// Elemento de la barra de actividades.
 final class ActivityItem {
-  const ActivityItem({required this.id, required this.icon, required this.label});
+  const ActivityItem({
+    required this.id,
+    required this.icon,
+    required this.label,
+  });
 
   /// Identificador estable que el workbench usa para activar la vista.
   final String id;
@@ -36,7 +40,13 @@ class ActivityBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: UqoderSizes.activityBar,
-      color: UqoderColors.bg0,
+      // Separador verde acento entre la barra de actividades y el contenido.
+      decoration: BoxDecoration(
+        color: UqoderColors.bg0,
+        border: Border(
+          right: BorderSide(color: UqoderColors.panelDivider, width: 1),
+        ),
+      ),
       child: Column(
         children: [
           for (final item in items)
