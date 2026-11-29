@@ -57,6 +57,11 @@ class _TerminalPaneState extends State<TerminalPane> {
   final FocusNode _hiddenFocus = FocusNode();
   String _lastHiddenValue = '';
 
+  /// Foco propio del terminal: al tocar la vista se pide explícitamente, así
+  /// el foco nunca queda en el editor (las teclas de hardware van al PTY, no
+  /// al documento abierto).
+  final FocusNode _terminalFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -72,7 +77,9 @@ class _TerminalPaneState extends State<TerminalPane> {
     if (widget.softKeyboard && !oldWidget.softKeyboard) {
       _hiddenFocus.requestFocus();
     } else if (!widget.softKeyboard && oldWidget.softKeyboard) {
+      // Al cerrar el teclado suave el foco vuelve al terminal, no al editor.
       _hiddenFocus.unfocus();
+      _terminalFocus.requestFocus();
     }
   }
 
@@ -110,6 +117,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     _hiddenController.removeListener(_bridgeIme);
     _hiddenController.dispose();
     _hiddenFocus.dispose();
+    _terminalFocus.dispose();
     super.dispose();
   }
 
@@ -118,15 +126,21 @@ class _TerminalPaneState extends State<TerminalPane> {
     final status = widget.status;
     return Stack(
       children: [
-        GestureDetector(
-          // Al tocar el terminal se abre el teclado suave si está oculto; el
-          // foco del campo oculto es el que hace aparecer el IME.
-          onTap: widget.softKeyboard ? null : widget.onToggleSoftKeyboard,
+        Listener(
+          // Al pulsar sobre el terminal se enfoca su FocusNode (las teclas
+          // de hardware van al PTY) y, si el teclado suave está oculto, se
+          // abre. Listener actúa en la bajada del puntero, antes que los
+          // gestos internos de xterm.
+          onPointerDown: (_) {
+            _terminalFocus.requestFocus();
+            if (!widget.softKeyboard) widget.onToggleSoftKeyboard?.call();
+          },
           child: TerminalView(
             widget.terminal,
             // Sin conexión IME propia: evita el caret fantasma. Las teclas de
             // hardware siguen funcionando mediante CustomKeyboardListener.
             hardwareKeyboardOnly: true,
+            focusNode: _terminalFocus,
             theme: UqoderTheme.terminal,
             textStyle: TerminalStyle.fromTextStyle(
               UqoderType.code.copyWith(color: UqoderColors.text),
