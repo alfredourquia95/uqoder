@@ -108,8 +108,9 @@ class _CommandPaletteState extends State<CommandPalette>
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter) {
-      if (matches.isNotEmpty)
+      if (matches.isNotEmpty) {
         _execute(matches[_highlighted.clamp(0, matches.length - 1)]);
+      }
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
