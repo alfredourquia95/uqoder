@@ -22,3 +22,6 @@ Thumbs.db
 # Local config and generated native libraries
 app/android/local.properties
 app/android/app/src/main/jniLibs/
+
+# Solo Android: sin plataforma Linux
+app/linux/

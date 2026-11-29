@@ -1,31 +1,52 @@
-# uqoder — control de iteraciones
+# uqoder — TODO (backlog vivo)
 
-Este archivo sustituye el plan anterior. El producto se reordena alrededor de una sesión Linux real; no se mantiene compatibilidad con el antiguo modelo de documentos FFI.
+Reglas de este archivo en `reglas.md`. Lo que ya funciona está registrado en
+`vitacora.md` (v0.1.0). Las tareas pendientes llevan dueño y criterio de
+aceptación.
 
-## Corte actual: v0.1 — sesión y proyecto
+## Base actual
 
-- [x] Replantear producto, UX, arquitectura y documentación desde cero.
-- [x] Sustituir `uqoder-core` por `uqoder-runtime` con PTY real.
-- [x] Reescribir `uqoder-ffi`: sesiones opacas, E/S, resize, estado y cierre.
-- [x] Implementar terminal móvil con `xterm.dart` y UTF-8 incremental.
-- [x] Implementar workspace, documentos, guardado atómico y confirmación de descarte.
-- [x] Conectar Guardar → Ejecutar con la sesión activa.
-- [x] Añadir pruebas unitarias, integración Dart↔Rust y widgets móvil/escritorio.
-- [x] Empaquetar la biblioteca en Android y Linux; CI ejecuta pruebas antes del APK.
-- [x] Eliminar fallback nativo opcional, placeholders y rutas personales del toolchain.
+- **v0.1.0 entregada** (tag `v0.1.0`, CI verde, APK probado en tablet).
+- Plataforma única: **Android / APK** (`dev.uqoder.app`). Nada de Linux,
+  Windows ni web.
+- Visión: IDE para Android pensado para **teclado y ratón**, experiencia tipo
+  laptop (`docs/vision.md`).
 
-## Verificación y límites del corte
+## v0.2 — Correcciones de la tablet + ratón/teclado (en curso)
 
-Consulta `docs/03-delivery/verification.md` para comandos y resultados exactos.
+- [ ] Aplicar las correcciones que el owner prepara tras probar el APK en la
+      tablet (registrar aquí cada una con su síntoma al llegar).
+      *Criterio*: cada corrección = un commit con su test; `flutter test` y CI
+      en verde.
+- [ ] Menú contextual con clic derecho en editor, árbol de archivos y pestañas
+      (renombrar, cerrar, guardar, ejecutar).
+      *Criterio*: `onSecondaryTapUp` en los widgets puros; test de widget que
+      abre el menú y ejecuta una acción.
+- [ ] Ampliar atajos de teclado: Ctrl+S guardar, Ctrl+R guardar y ejecutar,
+      Ctrl+W cerrar pestaña (con aviso si está sucia), Ctrl+Tab cambiar de
+      pestaña, foco visible.
+      *Criterio*: `Shortcuts`/`Actions` en `workbench_screen.dart`; test con
+      `tester.sendKeyEvent`.
+- [ ] Selección con ratón en el editor y doble clic para seleccionar palabra
+      (delegar en `code_forge`).
+      *Criterio*: test de widget con eventos de pointer.
+- [ ] Mantener viva la sesión del terminal al navegar (ya cubierto por
+      `terminal_session_survival_test.dart`; vigilar que no rompa con los
+      cambios de v0.2).
 
-- [ ] Probar el APK en un dispositivo Android arm64 físico.
-- [ ] Probar una sesión interactiva prolongada (editor de terminal, señales y scrollback) en dispositivo.
-- [ ] Instalar Alpine/proot: no está incluido ni se anuncia como disponible.
-- [ ] LSP, Git, highlighting y restauración de sesión: no forman parte de este corte.
+## v0.3 — Edición de proyecto cómoda
 
-## Siguiente recorrido: v0.2 — Linux embebido
+- [ ] Buscar y reemplazar en el archivo abierto y en todo el workspace.
+- [ ] Árbol de archivos: renombrar/mover con arrastrar y menú contextual.
+- [ ] Restaurar pestañas abiertas y documento activo al reiniciar la app.
 
-1. Descargar y verificar rootfs Alpine arm64 con reanudación/recuperación.
-2. Empaquetar `proot` y configurar el launcher desde el producto.
-3. Definir VFS/home persistente entre Android y Alpine.
-4. Aceptar solo cuando instalar un paquete, reiniciar y ejecutar un proyecto funcione en dispositivo real.
+## v0.4 — Inteligencia útil
+
+- [ ] Diagnósticos del intérprete en el panel inferior con salto a
+      archivo/línea/columna en el editor.
+- [ ] Autocompletado básico vía el intérprete existente.
+
+## Fuera de alcance por ahora
+
+Rootfs embebido (proot/Alpine), LSP completo, Git integrado, depuración.
+Cada uno será un recorrido completo con pruebas propias (`docs/roadmap.md`).

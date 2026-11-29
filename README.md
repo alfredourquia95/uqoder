@@ -1,10 +1,12 @@
 # uqoder
 
-**uqoder** es un entorno de desarrollo móvil construido alrededor de una sesión de terminal real. Flutter presenta el trabajo; Rust posee el proceso, el PTY y su ciclo de vida.
+**uqoder** es un **IDE para Android** construido alrededor de una sesión de terminal real, pensado para usarse con **teclado y ratón** (experiencia tipo laptop en una tablet). Flutter presenta el trabajo; Rust posee el proceso, el PTY y su ciclo de vida.
 
-El proyecto ha sido replanteado desde cero. Ya no es un editor con botones para funciones futuras: el primer recorrido completo es **abrir un proyecto → crear o editar un archivo → guardarlo → ejecutarlo en el terminal**.
+La única distribución es el **APK** (`applicationId` `dev.uqoder.app`): no hay builds de Linux, Windows ni web. La versión actual es **v0.1.0** (ver `vitacora.md`); el backlog vivo está en `todo.md` y las reglas del proyecto en `reglas.md`.
 
-## Corte actual
+El recorrido completo es **abrir un proyecto → crear o editar un archivo → guardarlo → ejecutarlo en el terminal**.
+
+## Corte actual (v0.1.0)
 
 - **Workbench estilo VS Code**: barra de actividad, sidebar con explorador de archivos, pestañas de editor con resaltado (`code_forge`), breadcrumbs, panel inferior con terminal, fila de teclas extra, barra de estado y paleta de comandos. Responsive: layout completo desde 840 dp, sidebar en overlay hasta 600 dp y navegación inferior en pantallas pequeñas.
 - PTY real mediante `portable-pty`, con entrada, salida no bloqueante, redimensionado y cierre del proceso. La cola del hilo lector es **acotada (256 eventos)**: si la app no lee, el proceso hijo recibe *backpressure* en lugar de crecer la memoria sin control.
@@ -17,9 +19,9 @@ El proyecto ha sido replanteado desde cero. Ya no es un editor con botones para 
 
 ### Alcance exacto del runtime
 
-En Linux se abre `$SHELL` o `/bin/sh`. En Android se abre `/system/bin/sh`. `UQODER_SHELL` permite definir otro ejecutable y sus argumentos, incluido un lanzador `proot` correctamente instalado.
+En el dispositivo Android se abre `/system/bin/sh`. `UQODER_SHELL` permite definir otro ejecutable y sus argumentos, incluido un lanzador `proot` correctamente instalado.
 
-**Todavía no se incluye una distribución Linux embebida ni un rootfs descargable.** Android ofrece el shell real del dispositivo en este corte; no se presenta como si fuese Alpine, Debian o Ubuntu. La distribución embebida es la siguiente etapa del producto.
+**Todavía no se incluye una distribución Linux embebida ni un rootfs descargable.** Android ofrece el shell real del dispositivo; no se presenta como si fuese Alpine, Debian o Ubuntu. La distribución embebida es un recorrido futuro (`docs/roadmap.md`).
 
 ## Estructura
 
@@ -56,31 +58,36 @@ cd app
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d linux
+flutter run                     # dispositivo Android conectado (adb)
 ```
 
-La app de desarrollo localiza `target/debug/libuqoder_ffi.so` desde `app/`. Para usar otra biblioteca:
+En desarrollo y pruebas de CI la app carga `target/debug/libuqoder_ffi.so` del host; para apuntar a otra biblioteca:
 
 ```sh
 export UQODER_NATIVE_LIBRARY=/ruta/absoluta/libuqoder_ffi.so
 export UQODER_WORKSPACE=/ruta/al/proyecto   # opcional
 ```
 
-### Android arm64
+### APK arm64 (única distribución)
 
 ```sh
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
 cd app
 flutter build apk --debug
+# APK: app/build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-Gradle ejecuta `tool/build-android-ffi.sh`, genera `jniLibs/arm64-v8a` y empaqueta la biblioteca. El script no modifica el NDK ni contiene rutas personales. El bundle Linux igualmente compila e instala la biblioteca en `lib/`.
+Gradle ejecuta `tool/build-android-ffi.sh`, genera `jniLibs/arm64-v8a` y empaqueta la biblioteca. El script no modifica el NDK ni contiene rutas personales. El CI compila este APK en cada push a `main` usando cachés agresivos (SDK/NDK, `target/` de Rust, pub y Gradle) y lo publica como artifact.
 
 ## Documentación
 
-- `docs/00-product/vision.md`: producto y criterios del corte.
-- `docs/01-architecture/overview.md`: capas hexagonales, PTY con cola acotada y contrato nativo (ABI).
-- `docs/01-architecture/ports.md`: contratos congelados de `TerminalPort` y `WorkspacePort`.
-- `docs/03-delivery/roadmap.md`: siguientes etapas.
-- `docs/03-delivery/verification.md`: evidencia de verificación.
-- `todo.md`: estado operativo actual.
+- `reglas.md`: reglas inquebrantables (solo Android, castellano, un commit por pieza con su test, puertos congelados).
+- `todo.md`: backlog vivo de la iteración actual.
+- `vitacora.md`: registro de versiones entregadas (v0.1.0, CI, pruebas en dispositivo).
+- `docs/vision.md`: visión del IDE con teclado y ratón (diagrama mermaid).
+- `docs/arquitectura.md`: capas hexagonales, flujo del PTY con cola acotada y ABI (diagramas mermaid).
+- `docs/puertos.md`: contratos congelados de `TerminalPort` y `WorkspacePort`.
+- `docs/diseno.md`: tokens de diseño y layout del workbench (diagrama mermaid).
+- `docs/verificacion.md`: comandos y cobertura de pruebas.
+- `docs/roadmap.md`: siguientes versiones.
+- `docs/licensing.md`: licencias y procedencia.

@@ -6,9 +6,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Cancela runs obsoletos del mismo ref para no competir por runners.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   NDK_VERSION: "28.2.13676358"
+  # Ruta estándar de la SDK en los runners ubuntu-latest (para las claves de caché).
+  ANDROID_HOME: /usr/local/lib/android/sdk
 
 jobs:
   verify-and-build:
@@ -17,15 +24,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # --- Cachés agresivos: se restauran ANTES de la paso que los usa ---
+
+      - name: Caché de la SDK/NDK de Android
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+            ${{ env.ANDROID_HOME }}/platforms
+            ${{ env.ANDROID_HOME }}/build-tools
+            ${{ env.ANDROID_HOME }}/platform-tools
+            ${{ env.ANDROID_HOME }}/cmdline-tools
+          key: android-sdk-ndk-${{ env.NDK_VERSION }}-${{ runner.os }}
+          restore-keys: |
+            android-sdk-ndk-${{ env.NDK_VERSION }}-
+            android-sdk-ndk-
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
           components: clippy, rustfmt
 
-      - uses: Swatinem/rust-cache@v2
+      - name: Caché del registro de Cargo (crates descargadas)
+        uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+
+      - name: Caché agresiva de target/ de Rust (incluye la .so de Android)
+        uses: actions/cache@v4
+        with:
+          path: target/
+          key: ${{ runner.os }}-cargo-target-${{ hashFiles('Cargo.lock', 'crates/**/Cargo.toml', '.github/workflows/android.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-target-
 
       - name: Verificar Rust
         run: |
@@ -40,6 +72,18 @@ jobs:
           flutter-version: "3.50.0"
           channel: stable
           cache: true
+          cache-key: flutter-3.50.0-stable-${{ runner.os }}
+
+      - name: Caché de dependencias de Dart (pub-cache + .dart_tool)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            app/.dart_tool
+          key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+            pub-
 
       - name: Verificar Flutter y contrato Dart ↔ Rust
         working-directory: app
@@ -47,6 +91,20 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+
+      - name: Caché agresiva de Gradle (wrapper, dependencias y build incremental)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+            app/android/.gradle
+            app/android/app/build
+            app/build
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.kts', 'app/android/**/*.gradle', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock', 'app/lib/**/*.dart', 'crates/**/*.rs', 'Cargo.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+            gradle-
 
       - name: Instalar Android NDK
         run: |

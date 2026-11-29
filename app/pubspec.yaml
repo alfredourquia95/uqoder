@@ -1,5 +1,5 @@
 name: uqoder
-description: "A mobile Linux workbench powered by Flutter and a real Rust PTY."
+description: "IDE para Android con PTY real en Rust, pensado para teclado y ratón (experiencia tipo laptop). Solo se distribuye como APK."
 publish_to: 'none'
 version: 0.1.0+1
 
