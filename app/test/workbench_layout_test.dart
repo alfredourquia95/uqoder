@@ -30,7 +30,7 @@ void main() {
               ActivityItem(id: 'terminal', icon: Icons.terminal, label: 'Terminal'),
             ],
             activeSection: WorkbenchSection.editor,
-            onSectionSelected: (_) {},
+            onSectionSelected: (_, {activityBarLayout = true}) {},
             sidebarWidth: 260,
             sidebarCollapsed: collapsed,
             onSidebarResize: (_) {},

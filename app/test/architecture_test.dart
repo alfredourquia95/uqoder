@@ -185,6 +185,9 @@ void main() {
         '0xFFF44747', // error
         '0xFFCCA700', // warn
         '0xFF89D185', // ok
+        '0xFFFF5F57', // macClose
+        '0xFFFEBC2E', // macMinimize
+        '0xFF28C840', // macMaximize
         'JetBrainsMono',
         'Inter',
         '530', // cursor blink

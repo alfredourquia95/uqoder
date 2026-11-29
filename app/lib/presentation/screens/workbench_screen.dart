@@ -254,7 +254,8 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
         ActivityItem(id: 'terminal', icon: Icons.terminal, label: 'Terminal'),
       ],
       activeSection: controller.activeSection,
-      onSectionSelected: controller.selectSection,
+      onSectionSelected: (section, {activityBarLayout = true}) =>
+          controller.selectSection(section, activityBarLayout: activityBarLayout),
       sidebarWidth: controller.sidebarWidth,
       sidebarCollapsed: controller.sidebarCollapsed,
       onSidebarResize: controller.setSidebarWidth,

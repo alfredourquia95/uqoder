@@ -49,7 +49,11 @@ class WorkbenchShell extends StatelessWidget {
 
   final List<ActivityItem> activityItems;
   final WorkbenchSection activeSection;
-  final ValueChanged<WorkbenchSection> onSectionSelected;
+
+  /// Recibe la sección y si el layout actual tiene barra de actividades
+  /// (ancho o medio), donde los botones actúan como toggles de panel.
+  final void Function(WorkbenchSection section, {bool activityBarLayout})
+  onSectionSelected;
 
   final double sidebarWidth;
   final bool sidebarCollapsed;
@@ -178,7 +182,8 @@ class WorkbenchShell extends StatelessWidget {
         ActivityBar(
           items: activityItems,
           activeId: _activeActivityId,
-          onSelect: (id) => onSectionSelected(_sectionForActivity(id)),
+          onSelect: (id) =>
+              onSectionSelected(_sectionForActivity(id), activityBarLayout: true),
         ),
         SideBar(
           width: sidebarWidth,
@@ -200,7 +205,10 @@ class WorkbenchShell extends StatelessWidget {
             ActivityBar(
               items: activityItems,
               activeId: _activeActivityId,
-              onSelect: (id) => onSectionSelected(_sectionForActivity(id)),
+              onSelect: (id) => onSectionSelected(
+                _sectionForActivity(id),
+                activityBarLayout: true,
+              ),
             ),
             Expanded(child: _mainColumn(withSidebarSpace: false)),
           ],
@@ -246,6 +254,7 @@ class WorkbenchShell extends StatelessWidget {
               1 => WorkbenchSection.editor,
               _ => WorkbenchSection.terminal,
             },
+            activityBarLayout: false,
           ),
           destinations: const [
             NavigationDestination(

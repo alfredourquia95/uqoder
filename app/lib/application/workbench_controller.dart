@@ -216,9 +216,36 @@ final class WorkbenchController extends ChangeNotifier {
 
   bool get canRunActive => runCommandForPath(activeDocument?.path ?? '') != null;
 
-  void selectSection(WorkbenchSection section) {
-    if (activeSection == section) return;
-    activeSection = section;
+  /// Selecciona la sección activa.
+  ///
+  /// En los layouts con barra de actividades (ancho y medio) los botones
+  /// actúan como **toggles reales**: «Archivos» muestra u oculta la barra
+  /// lateral y «Terminal» muestra u oculta el panel inferior. En layout
+  /// estrecho ([activityBarLayout] a false) el enum decide qué panel se ve.
+  void selectSection(WorkbenchSection section, {bool activityBarLayout = true}) {
+    if (activityBarLayout) {
+      switch (section) {
+        case WorkbenchSection.files:
+          if (activeSection == WorkbenchSection.files && !sidebarCollapsed) {
+            sidebarCollapsed = true;
+          } else {
+            activeSection = WorkbenchSection.files;
+            sidebarCollapsed = false;
+          }
+        case WorkbenchSection.terminal:
+          if (activeSection == WorkbenchSection.terminal && bottomPanelVisible) {
+            bottomPanelVisible = false;
+          } else {
+            activeSection = WorkbenchSection.terminal;
+            bottomPanelTab = BottomPanelTab.terminal;
+            bottomPanelVisible = true;
+          }
+        case WorkbenchSection.editor:
+          activeSection = WorkbenchSection.editor;
+      }
+    } else {
+      activeSection = section;
+    }
     _notify();
   }
 
