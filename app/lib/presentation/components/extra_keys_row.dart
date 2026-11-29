@@ -42,7 +42,7 @@ class ExtraKeysRow extends StatelessWidget {
     ];
 
     return Container(
-      height: 44,
+      height: UqoderSizes.extraKeysCompact,
       color: UqoderColors.bg1,
       padding: const EdgeInsets.symmetric(horizontal: UqoderSpace.x1),
       child: Row(
@@ -75,12 +75,16 @@ final class _KeyChip extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// Alto del chip de cada tecla (30 px de fila compacta menos padding).
+  static const _chipHeight = 22.0;
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(UqoderRadius.control),
       child: Container(
+        height: _chipHeight,
         constraints: const BoxConstraints(minWidth: 34),
         padding: const EdgeInsets.symmetric(horizontal: UqoderSpace.x2),
         alignment: Alignment.center,

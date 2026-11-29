@@ -143,6 +143,75 @@ void main() {
     expect(find.byType(FileTree), findsNothing);
     await tester.binding.setSurfaceSize(null);
   });
+
+  testWidgets('la fila de teclas extra solo aparece en layout estrecho (sección terminal)', (tester) async {
+    final keysRow = Container(
+      key: const Key('extra-keys'),
+      color: UqoderColors.bg1,
+      child: const Center(child: Text('teclas')),
+    );
+
+    Widget buildWithKeys(double width, WorkbenchSection section) {
+      return MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: SizedBox(
+            width: width,
+            height: 800,
+            child: WorkbenchShell(
+              activityItems: const [
+                ActivityItem(id: 'files', icon: Icons.folder_outlined, label: 'Archivos'),
+                ActivityItem(id: 'editor', icon: Icons.code, label: 'Editor'),
+                ActivityItem(id: 'terminal', icon: Icons.terminal, label: 'Terminal'),
+              ],
+              activeSection: section,
+              onSectionSelected: (_, {activityBarLayout = true}) {},
+              sidebarWidth: 260,
+              sidebarCollapsed: false,
+              onSidebarResize: (_) {},
+              onToggleSidebar: () {},
+              sidebarChild: const SizedBox.shrink(),
+              breadcrumbsPath: 'ws',
+              onBreadcrumbTap: (_) {},
+              headerActions: const [],
+              onOpenPalette: () {},
+              tabsChild: const SizedBox.shrink(),
+              editorChild: const ColoredBox(
+                color: UqoderColors.bg2,
+                child: Center(child: Text('editor')),
+              ),
+              extraKeysRow: keysRow,
+              bottomVisible: true,
+              bottomTabs: const ['TERMINAL'],
+              bottomActiveIndex: 0,
+              bottomHeight: 260,
+              bottomChildren: const [
+                ColoredBox(color: UqoderColors.bg2, child: Center(child: Text('terminal'))),
+              ],
+              onBottomTabSelected: (_) {},
+              onBottomResize: (_) {},
+              onBottomClose: () {},
+              statusChild: const StatusBar(model: StatusModel(language: 'Dart')),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Layout ancho con la sección terminal activa: la fila NO está.
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    await tester.pumpWidget(buildWithKeys(1200, WorkbenchSection.terminal));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('extra-keys')), findsNothing);
+
+    // Layout estrecho con la sección terminal activa: la fila SÍ está.
+    await tester.binding.setSurfaceSize(const Size(599, 800));
+    await tester.pumpWidget(buildWithKeys(599, WorkbenchSection.terminal));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('extra-keys')), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(null);
+  });
 }
 
 void _noop() {}

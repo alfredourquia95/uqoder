@@ -68,6 +68,10 @@ class WorkbenchShell extends StatelessWidget {
 
   final Widget tabsChild;
   final Widget editorChild;
+
+  /// Fila de teclas extra. Solo se muestra en layout estrecho (navegación
+  /// inferior): en ancho/medio el teclado físico ya aporta esas teclas y la
+  /// fila robaría espacio vertical.
   final Widget? extraKeysRow;
 
   final bool bottomVisible;
@@ -88,7 +92,6 @@ class WorkbenchShell extends StatelessWidget {
         _header(),
         tabsChild,
         Expanded(child: editorChild),
-        if (extraKeysRow != null && bottomVisible) extraKeysRow!,
         if (bottomVisible)
           SizedBox(
             height: bottomHeight,
